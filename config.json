@@ -1,0 +1,733 @@
+[
+  {
+    "categoryName": "Data & Quality",
+    "categoryIcon": "🗄️",
+    "description": "Tools for querying, validating, and managing data, including FetchXML testing and duplicate detection.",
+    "snippets": [
+      {
+        "id": "recordCounter",
+        "title": "Record Counts",
+        "description": "Counts records for every table in a solution. Reports 50,000+ where the query cap is hit.",
+        "inputs": [
+          {
+            "id": "solutionName",
+            "label": "Solution Name",
+            "placeholder": "Search solutions...",
+            "type": "autocomplete",
+            "required": true,
+            "dataSource": {
+              "entity": "solution",
+              "select": ["friendlyname", "uniquename"],
+              "orderby": "friendlyname",
+              "top": 25,
+              "filterTemplate": "contains(friendlyname,'{query}') or contains(uniquename,'{query}')",
+              "minChars": 3,
+              "displayFormat": "{friendlyname} ({uniquename})",
+              "valueField": "uniquename"
+            }
+          }
+        ],
+        "outputType": "dynamic",
+        "outputSubType": "html",
+        "copyButtonRequired": false,
+        "script": "dist/recordCounter.js",
+        "runMode": "page"
+      },
+      {
+        "id": "fetchxmlTester",
+        "title": "FetchXML Builder / Tester",
+        "description": "Build FetchXML queries visually then run them and view results as a sortable table.",
+        "category": "General",
+        "inputs": [
+          {
+            "id": "fetchXml",
+            "label": "FetchXML Query",
+            "type": "fetchxml-builder",
+            "required": true
+          }
+        ],
+        "outputType": "dynamic",
+        "outputSubType": "html",
+        "copyButtonRequired": false,
+        "script": "dist/fetchxmlTester.js",
+        "runMode": "page"
+      },
+    {
+  "id": "auditHistory",
+  "title": "Audit History",
+  "description": "View the full change history for a record - who changed what, when, with old and new values per field.",
+  "inputRefresh": true,
+  "inputs": [
+    {
+      "id": "logicalName",
+      "label": "Table Logical Name",
+      "type": "text",
+      "required": true,
+      "readonly": true,
+      "autopopulate": true,
+      "populateFrom": "logicalName"
+    },
+    {
+      "id": "recordId",
+      "label": "Record Id (GUID)",
+      "placeholder": "e.g. 00000000-0000-0000-0000-000000000000",
+      "type": "text",
+      "required": true,
+      "autopopulate": true,
+      "populateFrom": "recordId",
+      "showAutopopulateHint": true
+    },
+    {
+      "id": "fieldLogicalName",
+      "label": "Field (optional)",
+      "tooltip": "Filter to a single field - shows only transactions that changed this field.",
+      "placeholder": "Search fields...",
+      "type": "autocomplete",
+      "required": false,
+      "dataSource": {
+        "entity": "",
+        "entityTemplate": "EntityDefinitions(LogicalName='{logicalName}')/Attributes",
+        "select": ["LogicalName", "DisplayName", "AttributeType"],
+        "top": 40,
+        "filterTemplate": "AttributeType ne 'Virtual'",
+        "minChars": 1,
+        "displayFormat": "{DisplayName/UserLocalizedLabel/Label} ({LogicalName})",
+        "valueField": "LogicalName"
+      }
+    }
+  ],
+  "outputType": "dynamic",
+  "outputSubType": "html",
+  "copyButtonRequired": false,
+  "script": "dist/auditHistory.js",
+  "runMode": "page"
+},
+{
+  "id": "getTableData",
+  "title": "Table Columns & Values",
+  "description": "Shows table columns in a grid, including extra metadata (targets, lengths, option sets preview) and optionally Value (Display/Raw) for a specific record GUID.",
+  "inputRefresh": true,
+  "inputs": [
+    {
+      "id": "logicalName",
+      "label": "Table Logical Name",
+      "placeholder": "Search tables...",
+      "type": "autocomplete",
+      "required": true,
+      "autopopulate": true,
+      "populateFrom": "logicalName",
+      "showAutopopulateHint": true,
+      "dataSource": {
+        "entity": "EntityDefinitions",
+        "select": ["LogicalName", "DisplayName", "MetadataId"],
+        "orderby": "LogicalName",
+        "top": 15,
+        "filterTemplate": "IsValidForAdvancedFind eq true and IsCustomizable/Value eq true",
+        "minChars": 2,
+        "displayFormat": "{DisplayName/UserLocalizedLabel/Label} ({LogicalName})",
+        "valueField": "LogicalName"
+      }
+    },
+    {
+      "id": "recordId",
+      "label": "Record Id (GUID)",
+      "placeholder": "e.g. 00000000-0000-0000-0000-000000000000",
+      "type": "text",
+      "required": true,
+      "autopopulate": true,
+      "populateFrom": "recordId",
+      "showAutopopulateHint": true
+    }
+  ],
+  "outputType": "dynamic",
+  "outputSubType": "html",
+  "copyButtonRequired": false,
+  "script": "dist/getTableData.js",
+  "runMode": "page"
+}]
+  },
+  {
+    "categoryName": "Processes",
+    "categoryIcon": "🔁",
+    "description": "Tools for monitoring and managing workflows, business process flows, system jobs, and Power Automate runs.",
+    "snippets": [
+      {
+        "id": "powerAutomates",
+        "title": "Power Automates (Cloud Flows)",
+        "description": "Lists all Power Automate cloud flows within a selected solution, with trigger details and flow visualizer preview.",
+        "category": "General",
+        "inputs": [
+          {
+            "id": "solutionName",
+            "label": "Solution Name",
+            "placeholder": "Search solutions...",
+            "type": "autocomplete",
+            "required": true,
+            "dataSource": {
+              "entity": "solution",
+              "select": ["friendlyname", "uniquename"],
+              "orderby": "friendlyname",
+              "top": 25,
+              "filterTemplate": "contains(friendlyname,'{query}') or contains(uniquename,'{query}')",
+              "minChars": 3,
+              "displayFormat": "{friendlyname} ({uniquename})",
+              "valueField": "uniquename"
+            }
+          }
+        ],
+        "outputType": "dynamic",
+        "outputSubType": "html",
+        "copyButtonRequired": false,
+        "script": "dist/powerAutomates.js",
+        "runMode": "page"
+      },
+      {
+        "id": "inspectTableAssets",
+        "title": "Table Processes & JS Handlers",
+        "description": "Lists all Workflows, business rules, cloud flows, and form JavaScript handlers related to a specific Dataverse table.",
+        "category": "General",
+        "inputRefresh": true,
+        "inputs": [
+          {
+            "id": "logicalName",
+            "label": "Table Logical Name",
+            "placeholder": "Search tables...",
+            "type": "autocomplete",
+            "required": true,
+            "autopopulate": true,
+            "populateFrom": "logicalName",
+            "showAutopopulateHint": true,
+            "dataSource": {
+              "entity": "EntityDefinitions",
+              "select": [
+                "LogicalName",
+                "DisplayName",
+                "MetadataId"
+              ],
+              "orderby": "LogicalName",
+              "top": 15,
+              "filterTemplate": "IsValidForAdvancedFind eq true and IsCustomizable/Value eq true",
+              "minChars": 2,
+              "displayFormat": "{DisplayName/UserLocalizedLabel/Label} ({LogicalName})",
+              "valueField": "LogicalName"
+            }
+          },
+          {
+            "id": "flowFilter",
+            "label": "Cloud Flows - Show",
+            "type": "checkbox",
+            "defaultValue": "trigger,reference",
+            "options": [
+              { "label": "Triggered on selected table", "value": "trigger" },
+              { "label": "Selected table referenced anywhere", "value": "reference" }
+            ]
+          }
+        ],
+        "outputType": "dynamic",
+        "outputSubType": "html",
+        "copyButtonRequired": false,
+        "script": "dist/inspectProcessesAndHandlers.js",
+        "runMode": "page"
+      }]
+  },
+  {
+    "categoryName": "Metadata & Dev",
+    "categoryIcon": "💻",
+    "description": "Tools for generating C# and JavaScript code from Dataverse metadata.",
+    "snippets": [
+      {
+        "id": "fieldDependencies",
+        "title": "Column Dependencies",
+        "description": "Shows all dependencies for a column - forms, views, workflows, business rules, charts, and plugin steps.",
+        "category": "General",
+        "inputRefresh": true,
+        "inputs": [
+          {
+            "id": "logicalName",
+            "label": "Table Logical Name",
+            "placeholder": "Search tables...",
+            "type": "autocomplete",
+            "required": true,
+            "autopopulate": true,
+            "populateFrom": "logicalName",
+            "showAutopopulateHint": true,
+            "dataSource": {
+              "entity": "EntityDefinitions",
+              "select": ["LogicalName", "DisplayName", "MetadataId"],
+              "orderby": "LogicalName",
+              "top": 15,
+              "filterTemplate": "IsValidForAdvancedFind eq true and IsCustomizable/Value eq true",
+              "minChars": 2,
+              "displayFormat": "{DisplayName/UserLocalizedLabel/Label} ({LogicalName})",
+              "valueField": "LogicalName"
+            }
+          },
+          {
+            "id": "fieldLogicalName",
+            "label": "Field",
+            "tooltip": "Search by display name or logical name.",
+            "placeholder": "Search fields...",
+            "type": "autocomplete",
+            "required": true,
+            "dataSource": {
+              "entity": "",
+              "entityTemplate": "EntityDefinitions(LogicalName='{logicalName}')/Attributes",
+              "select": ["LogicalName", "DisplayName", "AttributeType"],
+              "top": 40,
+              "filterTemplate": "AttributeType ne 'Virtual'",
+              "minChars": 1,
+              "displayFormat": "{DisplayName/UserLocalizedLabel/Label} ({LogicalName})",
+              "valueField": "LogicalName"
+            }
+          }
+        ],
+        "outputType": "dynamic",
+        "outputSubType": "html",
+        "copyButtonRequired": false,
+        "script": "dist/fieldDependencies.js",
+        "runMode": "page"
+      },
+      {
+        "id": "solutionTables",
+        "title": "Table List & Properties",
+        "description": "Lists all tables in a solution with key metadata: names, schema, ownership type, primary attributes, and capability flags (audit, activity, intersect, etc.).",
+        "inputs": [
+          {
+            "id": "solutionName",
+            "label": "Solution Name",
+            "placeholder": "Search solutions...",
+            "type": "autocomplete",
+            "required": true,
+            "dataSource": {
+              "entity": "solution",
+              "select": ["friendlyname", "uniquename"],
+              "orderby": "friendlyname",
+              "top": 25,
+              "filterTemplate": "contains(friendlyname,'{query}') or contains(uniquename,'{query}')",
+              "minChars": 3,
+              "displayFormat": "{friendlyname} ({uniquename})",
+              "valueField": "uniquename"
+            }
+          }
+        ],
+        "outputType": "dynamic",
+        "outputSubType": "html",
+        "copyButtonRequired": false,
+        "script": "dist/solutionTables.js",
+        "runMode": "page"
+      },
+      {
+        "id": "generateWrapper",
+        "title": "C# Table Model",
+        "description": "Generates Early-Bound C# Model class from a Dataverse table.",
+        "inputRefresh": true,
+        "inputs": [
+          {
+            "id": "logicalName",
+            "label": "Table Logical Name",
+            "placeholder": "e.g. contact",
+            "type": "autocomplete",
+            "required": true,
+            "autopopulate": true,
+            "populateFrom": "logicalName",
+            "showAutopopulateHint": true,
+            "dataSource": {
+              "entity": "EntityDefinitions",
+              "select": [
+                "LogicalName",
+                "DisplayName",
+                "MetadataId"
+              ],
+              "orderby": "LogicalName",
+              "top": 15,
+              "filterTemplate": "IsValidForAdvancedFind eq true and IsCustomizable/Value eq true",
+              "minChars": 2,
+              "displayFormat": "{DisplayName/UserLocalizedLabel/Label} ({LogicalName})",
+              "valueField": "LogicalName",
+              "popupateAdditionalFields": [
+                {
+                  "schemaName": "DisplayName/UserLocalizedLabel/Label",
+                  "fieldName": "displayName"
+                }
+              ]
+            }
+          },
+          {
+            "id": "displayName",
+            "label": "Display Name",
+            "placeholder": "e.g. Contact",
+            "type": "text",
+            "autopopulate": true,
+            "populateFrom": "displayName",
+            "stripSpaces": true,
+            "appendSuffix": "Model"
+          },
+          {
+            "id": "baseClassMode",
+            "label": "Base Class",
+            "type": "radio",
+            "defaultValue": "default",
+            "options": [
+              { "label": "Basic (CRMBase)", "value": "default" },
+              { "label": "Own", "value": "own" }
+            ]
+          },
+          {
+            "id": "baseClassName",
+            "label": "Base Class Name",
+            "placeholder": "e.g. MyEntityBase",
+            "type": "text",
+            "required": true,
+            "showWhen": { "inputId": "baseClassMode", "value": "own" }
+          }
+        ],
+        "inputNote": "Similar in style to classes produced by CrmSvcUtil, but better organised.",
+        "outputType": "code",
+        "outputSubType": "csharp",
+        "copyButtonRequired": true,
+        "note": "💡 CRMBase is a portable basic level of base class included for convenience. Replace it with your framework class if one already exists in your project or adjust it accordingly.",
+        "noteShowWhen": { "inputId": "baseClassMode", "value": "default" },
+        "script": "dist/generateWrapper.js",
+        "runMode": "page"
+      } ,
+      {
+  "id": "listTableAttributes",
+  "title": "Table Columns",
+  "description": "Lists columns/fields for a table (type, required, primary flags, valid read/create/update, etc.).",
+  "inputRefresh": true,
+  "inputs": [
+    {
+      "id": "logicalName",
+      "label": "Table Logical Name",
+      "placeholder": "Search tables...",
+      "type": "autocomplete",
+      "required": true,
+      "autopopulate": true,
+      "populateFrom": "logicalName",
+      "showAutopopulateHint": true,
+      "dataSource": {
+        "entity": "EntityDefinitions",
+        "select": ["LogicalName", "DisplayName", "MetadataId"],
+        "orderby": "LogicalName",
+        "top": 15,
+        "filterTemplate": "IsValidForAdvancedFind eq true and IsCustomizable/Value eq true",
+        "minChars": 2,
+        "displayFormat": "{DisplayName/UserLocalizedLabel/Label} ({LogicalName})",
+        "valueField": "LogicalName"
+      }
+    }
+  ],
+  "outputType": "dynamic",
+  "outputSubType": "html",
+  "copyButtonRequired": false,
+  "script": "dist/getTableAttributes.js",
+  "runMode": "page"
+},
+  {
+        "id": "generateRelationshipDiagram",
+        "title": "Relationship Diagram Schema",
+        "description": "Generates an ER diagram schema for Dataverse table relationships.",
+        "category": "General",
+        "inputRefresh": true,
+        "inputs": [
+          {
+            "id": "solutionName",
+            "label": "Solution Name",
+            "placeholder": "Search solutions..",
+            "type": "autocomplete",
+            "required": true,
+            "dataSource": {
+              "entity": "solution",
+              "select": [
+                "friendlyname",
+                "uniquename"
+              ],
+              "orderby": "friendlyname",
+              "top": 25,
+              "filterTemplate": "contains(friendlyname,'{query}') or contains(uniquename,'{query}')",
+              "minChars": 3,
+              "displayFormat": "{friendlyname} ({uniquename})",
+              "valueField": "uniquename"
+            }
+          },
+          {
+            "id": "logicalName",
+            "label": "Table Logical Name (optional)",
+            "tooltip": "If specified, the diagram schema will only show relationships for this table. Leave empty to include all relationships across the solution.",
+            "placeholder": "Search Tables...",
+            "required": false,
+            "type": "autocomplete",
+            "autopopulate": true,
+            "populateFrom": "logicalName",
+            "showAutopopulateHint": true,
+            "dataSource": {
+              "entity": "EntityDefinitions",
+              "select": [
+                "LogicalName",
+                "DisplayName",
+                "MetadataId"
+              ],
+              "orderby": "LogicalName",
+              "top": 15,
+              "filterTemplate": "IsValidForAdvancedFind eq true and IsCustomizable/Value eq true",
+              "minChars": 2,
+              "displayFormat": "{DisplayName/UserLocalizedLabel/Label} ({LogicalName})",
+              "valueField": "LogicalName"
+            }
+          }
+        ],
+        "outputType": "code",
+        "outputSubType": "markdown",
+        "copyButtonRequired": true,
+        "script": "dist/generateRelationshipDiagram.js",
+        "runMode": "page"
+      },
+      {
+        "id": "findFieldOnForm",
+        "title": "Find Field on Form",
+        "description": "Finds all occurrences of a field (by logical name) on the currently open record form - shows which tabs, sections, and controls contain it, and their visibility.",
+        "category": "General",
+        "inputRefresh": true,
+        "inputs": [
+          {
+            "id": "logicalName",
+            "label": "Table Logical Name",
+            "placeholder": "",
+            "type": "text",
+            "required": true,
+            "readonly": true,
+            "autopopulate": true,
+            "populateFrom": "logicalName"
+          },
+          {
+            "id": "fieldLogicalName",
+            "label": "Field Logical Name",
+            "tooltip": "Search by display name or logical name - e.g. type \"Account Name\" or \"name\".",
+            "placeholder": "Search fields...",
+            "type": "autocomplete",
+            "required": true,
+            "dataSource": {
+              "entity": "",
+              "entityTemplate": "EntityDefinitions(LogicalName='{logicalName}')/Attributes",
+              "select": ["LogicalName", "DisplayName", "AttributeType"],
+              "top": 40,
+              "filterTemplate": "AttributeType ne 'Virtual'",
+              "minChars": 1,
+              "displayFormat": "{DisplayName/UserLocalizedLabel/Label} ({LogicalName})",
+              "valueField": "LogicalName"
+            }
+          },
+          {
+            "id": "formName",
+            "label": "Form Name",
+            "placeholder": "",
+            "type": "text",
+            "required": true,
+            "readonly": true,
+            "autopopulate": true,
+            "populateFrom": "formName"
+          }
+        ],
+        "outputType": "dynamic",
+        "outputSubType": "html",
+        "copyButtonRequired": false,
+        "inputNote": "💡 Tip: Open a record form in Dynamics 365 before running this tool.",
+        "script": "dist/findFieldOnForm.js",
+        "runMode": "page"
+      }
+    ]
+  },
+  {
+    "categoryName": "Security & Access",
+    "categoryIcon": "🛡️",
+    "description": "Quick tools to check users, roles, team, BU, and privileges.",
+    "snippets": [
+      {
+        "id": "searchUsersByRole",
+        "title": "Search Users by Security Role",
+        "description": "Lists all users assigned to a selected security role.",
+        "inputs": [
+          {
+            "id": "roleName",
+            "label": "Security Role",
+            "placeholder": "Search roles...",
+            "type": "autocomplete",
+            "required": true,
+            "dataSource": {
+              "entity": "role",
+              "select": ["roleid", "name"],
+              "orderby": "name",
+              "top": 20,
+              "filterTemplate": "contains(name,'{query}') and _parentroleid_value eq null",
+              "minChars": 2,
+              "displayFormat": "{name}",
+              "valueField": "name"
+            }
+          }
+        ],
+        "outputType": "dynamic",
+        "outputSubType": "html",
+        "copyButtonRequired": false,
+        "script": "dist/searchUsersByRole.js",
+        "runMode": "page"
+      },
+      {
+        "id": "getUserDetails",
+        "title": "User Details (Roles, Teams etc)",
+        "description": "Lists all security roles assigned to a given user.",
+        "inputRefresh": true,
+        "inputs": [
+          {
+            "id": "username",
+            "label": "Username",
+            "placeholder": "e.g. user@company.com",
+            "populateFrom": "userEmail",
+            "autopopulate": true,
+            "showAutopopulateHint": true,
+            "type": "autocomplete",
+            "dataSource": {
+              "entity": "systemuser",
+              "select": [
+                "fullname",
+                "internalemailaddress"
+              ],
+              "orderby": "fullname",
+              "top": 10,
+              "filterTemplate": "contains(fullname,'{query}') or contains(internalemailaddress,'{query}')",
+              "minChars": 3,
+              "displayFormat": "{fullname} ({internalemailaddress})",
+              "valueField": "internalemailaddress"
+            }
+          }
+        ],
+         "outputType": "dynamic",
+        "outputSubType": "html",
+        "copyButtonRequired": false,
+        "script": "dist/getUserInfo.js",
+        "runMode": "page"
+      },
+      {
+  "id": "privilegeChecker",
+  "title": "Privilege Checker (User + Table)",
+  "description": "Checks a user's effective privileges (read/write/create/etc.) for a specific table and shows best depth plus granting roles.",
+  "inputRefresh": true,
+  "inputs": [
+    {
+      "id": "email",
+      "label": "User Email Address",
+      "placeholder": "e.g. user@company.com",
+      "required": true,
+      "populateFrom": "userEmail",
+      "autopopulate": true,
+      "showAutopopulateHint": true,
+      "type": "autocomplete",
+            "dataSource": {
+              "entity": "systemuser",
+              "select": [
+                "fullname",
+                "internalemailaddress"
+              ],
+              "orderby": "fullname",
+              "top": 10,
+              "filterTemplate": "contains(fullname,'{query}') or contains(internalemailaddress,'{query}')",
+              "minChars": 3,
+              "displayFormat": "{fullname} ({internalemailaddress})",
+              "valueField": "internalemailaddress"
+            }
+    },
+    {
+      "id": "logicalName",
+      "label": "Table Logical Name",
+      "placeholder": "Search tables...",
+      "type": "autocomplete",
+      "required": true,
+      "autopopulate": true,
+      "populateFrom": "logicalName",
+      "showAutopopulateHint": true,
+      "dataSource": {
+        "entity": "EntityDefinitions",
+        "select": ["LogicalName", "DisplayName", "MetadataId"],
+        "orderby": "LogicalName",
+        "top": 15,
+        "filterTemplate": "IsValidForAdvancedFind eq true and IsCustomizable/Value eq true",
+        "minChars": 2,
+        "displayFormat": "{DisplayName/UserLocalizedLabel/Label} ({LogicalName})",
+        "valueField": "LogicalName"
+      }
+    }
+  ],
+  "outputType": "dynamic",
+  "outputSubType": "html",
+  "copyButtonRequired": false,
+  "script": "dist/privilegeChecker.js",
+  "runMode": "page"
+}
+    ]
+  },
+  
+  {
+    "categoryName": "Troubleshooting",
+    "categoryIcon": "🐞",
+    "description": "Tools for investigating errors, reviewing trace logs, and diagnosing performance or execution issues.",
+    "snippets": [{
+  "id": "pluginTraceLogs",
+  "title": "Plugin Table Trace Logs",
+  "description": "Retrieve plugin trace logs for a table within a time window.",
+  "inputRefresh": true,
+  "inputs": [
+       {
+            "id": "logicalName",
+            "label": "Table Logical Name",
+            "placeholder": "Search tables...",
+            "type": "autocomplete",
+            "required": true,
+            "autopopulate": true,
+            "populateFrom": "logicalName",
+            "showAutopopulateHint": true,
+            "dataSource": {
+              "entity": "EntityDefinitions",
+              "select": [
+                "LogicalName",
+                "DisplayName",
+                "MetadataId"
+              ],
+              "orderby": "LogicalName",
+              "top": 15,
+              "filterTemplate": "IsValidForAdvancedFind eq true and IsCustomizable/Value eq true",
+              "minChars": 2,
+              "displayFormat": "{DisplayName/UserLocalizedLabel/Label} ({LogicalName})",
+              "valueField": "LogicalName"
+            }
+          },
+    {
+      "id": "timeRange",
+      "label": "Time Range",
+      "type": "select",
+      "required": true,
+      "options": [
+        { "label": "Last 1 hour", "value": "1h" },
+        { "label": "Last 24 hours", "value": "24h" },
+        { "label": "Last 7 days", "value": "7d" },
+        { "label": "Last 30 days", "value": "30d" }
+      ]
+    }
+  ],
+  "outputType": "dynamic",
+  "outputSubType": "html",
+  "copyButtonRequired": false,
+  "script": "dist/pluginTraceLogs.js",
+  "runMode": "page"
+},
+{
+  "id": "flowHealth",
+  "title": "Flows Health Check",
+  "description": "Summarises Cloud Flow run history with failure counts, last run times, and error details.",
+  "inputs": [],
+  "outputType": "dynamic",
+  "outputSubType": "html",
+  "copyButtonRequired": false,
+  "script": "dist/flowHealthCheck.js",
+  "runMode": "page"
+}]
+  }
+]
