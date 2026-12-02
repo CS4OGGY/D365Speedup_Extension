@@ -29,6 +29,18 @@ export async function run({ logicalName, fieldLogicalName }: RunValues = {}): Pr
     const formContext = XrmCtx.Page;
     if (!formContext?.ui) throw new Error("This tool requires an open record form.");
 
+    // Prefer URL / pageContext over Xrm.Page for table name and page type
+    const pageCtx = XrmCtx.Utility?.getPageContext?.();
+    const urlSp = new URLSearchParams(window.location.search);
+    const urlHp = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const urlPageType = urlSp.get("pagetype") || urlHp.get("pagetype") || pageCtx?.input?.pageType || "";
+    const urlEtn = (urlSp.get("etn") || urlHp.get("etn") || "").toLowerCase();
+
+    if (urlPageType && urlPageType !== "entityrecord") {
+        throw new Error("This tool requires an open record form.");
+    }
+
+    // formType (create=1 / update=2) has no URL equivalent - Xrm.Page still needed here
     const formType: number = formContext.ui.getFormType?.() ?? 0;
     if (formType !== 1 && formType !== 2) {
         throw new Error("Please open a record (Create or Edit form) to use this tool.");
@@ -40,7 +52,7 @@ export async function run({ logicalName, fieldLogicalName }: RunValues = {}): Pr
     const tableName = logicalName.trim().toLowerCase();
     const fieldName = fieldLogicalName.trim().toLowerCase();
 
-    const runtimeTable = (formContext.data.entity.getEntityName() || "").toLowerCase();
+    const runtimeTable = urlEtn || (formContext.data.entity.getEntityName() || "").toLowerCase();
     if (runtimeTable !== tableName) {
         throw new Error(
             `Active form table is "${runtimeTable}", but input says "${tableName}". Open a "${tableName}" record first.`
@@ -89,7 +101,7 @@ export async function run({ logicalName, fieldLogicalName }: RunValues = {}): Pr
             __type: "interactiveTables",
             meta: { retrievedMs: Math.round(fetchMs) },
             tables: [{
-                datasetName: `🔍 "${fieldName}" — not found on "${currentFormName}"`,
+                datasetName: `🔍 "${fieldName}" - not found on "${currentFormName}"`,
                 gridOptions: KV_GRID,
                 rows: [],
                 note: `Field "<strong>${fieldName}</strong>" has no controls on the current form. It may exist on the table but is not placed on this form.`,
@@ -98,14 +110,14 @@ export async function run({ logicalName, fieldLogicalName }: RunValues = {}): Pr
     }
 
     const tables = occurrences.map((rows, i) => ({
-        datasetName: `Occurrence ${i + 1} of ${occurrences.length}  —  Tab: "${rows[0].Value}"  /  Section: "${rows[2].Value}"`,
+        datasetName: `Occurrence ${i + 1} of ${occurrences.length}  -  Tab: "${rows[0].Value}"  /  Section: "${rows[2].Value}"`,
         gridOptions: KV_GRID,
         rows,
     }));
 
     // Prepend a summary header table
     tables.unshift({
-        datasetName: `🔍 "${fieldName}" on form "${currentFormName}" — ${occurrences.length} occurrence(s)`,
+        datasetName: `🔍 "${fieldName}" on form "${currentFormName}" - ${occurrences.length} occurrence(s)`,
         gridOptions: { ...KV_GRID, showRenderTime: true },
         rows: [
             { Key: "Table",     Value: runtimeTable },

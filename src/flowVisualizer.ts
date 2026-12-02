@@ -219,17 +219,6 @@ const detectRisks = (flat: any[], trig: any, tables: Set<string>): RiskItem[] =>
         warn('No Try/Catch Scopes', 'No Try / Catch scope pattern detected. Wrap your actions in a Try scope and add a Catch scope (configured to run after failure) for robust error handling.');
     }
 
-    // ── Terminate with Failed status ────────────────────────────────────────
-    const hasFailedTerminate = flat.filter(x => x.type === 'Terminate').some(x => {
-        const status = (x.raw?.inputs?.runStatus || x.raw?.inputs?.status || '').toLowerCase();
-        return status === 'failed' || status === 'cancelled';
-    });
-    if (termN === 0) {
-        info('No Terminate Action', 'No Terminate action found. Without it, the flow always shows "Succeeded" even when a catch block executes – add a Terminate (Failed) at the end of your Catch scope.');
-    } else if (!hasFailedTerminate) {
-        info('Terminate Not Set to Failed', 'Terminate action(s) found but none set to "Failed" status – errors may be silently swallowed and the flow will report success.');
-    }
-
     // ── Run After failure paths ─────────────────────────────────────────────
     const hasRunAfterFailure = flat.some(x => {
         const ra = x.raw?.runAfter;
@@ -238,6 +227,21 @@ const detectRisks = (flat: any[], trig: any, tables: Set<string>): RiskItem[] =>
     });
     if (!hasRunAfterFailure && flat.length > 4) {
         info('No Failure Run-After Paths', 'No actions are configured to run after failure or timeout. Use "Run After" settings to handle error paths and avoid silent failures.');
+    }
+
+    // ── Terminate with Failed status ────────────────────────────────────────
+    // Only relevant when there is actual error-handling structure (catch scope or failure run-after paths)
+    const hasErrorHandling = hasCatch || hasRunAfterFailure;
+    if (hasErrorHandling) {
+        const hasFailedTerminate = flat.filter(x => x.type === 'Terminate').some(x => {
+            const status = (x.raw?.inputs?.runStatus || x.raw?.inputs?.status || '').toLowerCase();
+            return status === 'failed' || status === 'cancelled';
+        });
+        if (termN === 0) {
+            info('No Terminate Action', 'No Terminate action found. Without it, the flow always shows "Succeeded" even when a catch block executes – add a Terminate (Failed) at the end of your Catch scope.');
+        } else if (!hasFailedTerminate) {
+            info('Terminate Not Set to Failed', 'Terminate action(s) found but none set to "Failed" status – errors may be silently swallowed and the flow will report success.');
+        }
     }
 
     // ── HTTP calls inside loops ─────────────────────────────────────────────
@@ -270,11 +274,70 @@ const detectRisks = (flat: any[], trig: any, tables: Set<string>): RiskItem[] =>
     }
 
     // ── Self-update recursion ───────────────────────────────────────────────
-    const selfUpd = flat.some(x => {
-        const b = JSON.stringify(x.raw ?? {}).toLowerCase();
-        return trig?.entity && b.includes(trig.entity.toLowerCase()) && b.includes('update');
-    });
-    if (selfUpd) warn('Possible Recursion', 'May update the same table it is triggered from – ensure the trigger has a filter condition or recursion guard to avoid infinite loops.');
+    // Only fire when an actual Update Record action targets the trigger table AND
+    // either (a) the trigger has no filtering attributes, or (b) at least one updated
+    // field appears in the trigger's filteringattributes list.
+    const UPDATE_OPS = new Set(['UpdateRecord','UpdateRecordV2','UpdateOnlyRecord']);
+    const trigEntity = trig?.entity?.toLowerCase() ?? '';
+    const trigFields: Set<string> = trig?.filterCols
+        ? new Set(trig.filterCols.toLowerCase().split(',').map((s: string) => s.trim()).filter(Boolean))
+        : new Set();
+
+    if (trigEntity) {
+        // Singularize helper: handles "accounts"→"account", "categories"→"category", etc.
+        const sing = (s: string): string => {
+            if (!s) return s;
+            if (s.endsWith('ies') && s.length > 4) return s.slice(0, -3) + 'y';
+            if (s.endsWith('ses') && s.length > 4) return s.slice(0, -2);
+            if (s.endsWith('s')   && s.length > 3) return s.slice(0, -1);
+            return s;
+        };
+
+        for (const x of flat) {
+            if (x.type !== 'OpenApiConnection') continue;
+            const op = clean(x.raw?.inputs?.host?.operationId ?? x.raw?.inputs?.operationId ?? '');
+            if (!UPDATE_OPS.has(op)) continue;
+
+            const p = x.raw?.inputs?.parameters ?? {};
+            const rawEntity = clean(p?.entityName ?? p?.entityname ?? '').toLowerCase();
+            if (!rawEntity) continue;
+
+            // Match both logical name and entity set name (pluralised)
+            const entityMatch = rawEntity === trigEntity || sing(rawEntity) === trigEntity || rawEntity === sing(trigEntity);
+            if (!entityMatch) continue;
+
+            // Same table is being updated - now check field overlap
+            if (trigFields.size === 0) {
+                // No filtering attributes on trigger: any update to this table can re-trigger
+                warn('Possible Recursion', `Action "${x.name}" updates table "${rawEntity}" which is the same table this flow is triggered from. No trigger filtering attributes are set, so every update will re-trigger the flow – add filtering attributes or a recursion guard.`);
+                break;
+            }
+
+            // Extract fields being updated: Power Automate uses "item/fieldname" parameter keys
+            const updFields = new Set<string>();
+            for (const k of Object.keys(p)) {
+                const kl = k.toLowerCase();
+                if (kl.startsWith('item/')) updFields.add(kl.slice(5));
+            }
+            const itemObj = p?.item;
+            if (itemObj && typeof itemObj === 'object') {
+                for (const k of Object.keys(itemObj)) updFields.add(k.toLowerCase());
+            }
+
+            if (updFields.size === 0) {
+                // Can't determine which fields – be safe and warn
+                warn('Possible Recursion', `Action "${x.name}" updates table "${rawEntity}" (same as trigger table) but the updated fields could not be determined. Verify it does not update a field in the trigger's filter condition.`);
+                break;
+            }
+
+            const overlap = [...trigFields].filter(f => updFields.has(f));
+            if (overlap.length > 0) {
+                warn('Possible Recursion', `Action "${x.name}" updates field(s) [${overlap.join(', ')}] on table "${rawEntity}" – these are in the trigger's filtering attributes and will re-trigger this flow. Add a recursion guard or adjust your trigger filter.`);
+                break;
+            }
+            // Updated fields don't overlap trigger filter → no recursion risk for this action
+        }
+    }
 
     // ── Large flow without scopes ───────────────────────────────────────────
     if (flat.length > 20 && scopes.length === 0) {
@@ -336,7 +399,7 @@ function rNestedStep(a: any, depth: number): string {
         }).join('');
         inner = `<div class="sub-tree" id="${nid}">${brHtml}</div>`;
     }
-    const expBtn = hasChildren ? `<span class="nl-exp" id="e${nid}">&#9658;</span>` : '';
+    const expBtn = hasChildren ? `<span class="nl-exp" id="e${nid}"><svg width="9" height="9" viewBox="0 0 14 14" fill="none"><path d="M3 5L7 9L11 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>` : '';
     const tneAttr = hasChildren ? `data-tne="${nid}" style="cursor:pointer"` : '';
     return `<div><div class="nl-step${hasChildren ? ' has-ch' : ''}" ${tneAttr}><span class="nl-dot" style="background:${dotCol}"></span><span class="nl-name">${esc(a.name.replace(/_/g, ' '))}</span><span class="nl-desc">${esc(desc)}</span><span class="nl-tag" style="${tagStyle}">${esc(lbl)}</span>${expBtn}</div>${inner}</div>`;
 }
@@ -391,7 +454,7 @@ function rFlow(sorted: any[]): string {
                 const tag = v.type === 'InitializeVariable' ? 'init' : v.type.replace('Variable', '').toLowerCase();
                 return `<div class="vg-item"><span class="vg-tag">${tag}</span><span class="vg-nm">${esc(vn)}</span><span class="vg-tp">${esc(vt)}</span></div>`;
             }).join('');
-            return `<div class="var-group"><div class="vgc"><div class="vg-dot"></div><div class="vg-line"${isLast ? ' style="display:none"' : ''}></div></div><div class="vgb"><div class="vg-hd" data-tvg="${gid}"><div class="vg-ico">&#128230;</div><span class="vg-ttl">Variable Setup</span><span class="vg-cnt">${items.length} vars</span><span class="vg-chv" id="c${gid}">&#9660;</span></div><div id="${gid}" style="display:none"><div class="vg-items">${rows}</div></div></div></div>`;
+            return `<div class="var-group"><div class="vgc"><div class="vg-dot"></div><div class="vg-line"${isLast ? ' style="display:none"' : ''}></div></div><div class="vgb"><div class="vg-hd" data-tvg="${gid}"><div class="vg-ico">&#128230;</div><span class="vg-ttl">Variable Setup</span><span class="vg-cnt">${items.length} vars</span><span class="vg-chv" id="c${gid}"><svg width="10" height="10" viewBox="0 0 14 14" fill="none"><path d="M3 5L7 9L11 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div><div id="${gid}" style="display:none"><div class="vg-items">${rows}</div></div></div></div>`;
         }
         n++; const a = seg.item;
         const op = clean(a.inputs?.host?.operationId || a.inputs?.operationId || '');
@@ -410,7 +473,7 @@ function rFlow(sorted: any[]): string {
             nestedHtml = `<div class="nested-tree" id="${tid}">${brHtml}</div>`;
         }
         const totalNested = countN(a.actions) + countN(a.else?.actions);
-        const expBtn = hasNested ? `<span class="expand-btn" id="eb${tid}">&#9658;</span>` : '';
+        const expBtn = hasNested ? `<span class="expand-btn" id="eb${tid}"><svg width="11" height="11" viewBox="0 0 14 14" fill="none"><path d="M3 5L7 9L11 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>` : '';
         return `<div class="fs ct-${c}"><div class="fsc"><div class="fsd"></div><div class="fsl"></div></div><div class="fsb">
       <div class="fsc2${hasNested ? ' clickable' : ''}"${hasNested ? ` data-tnt="${tid}"` : ''}>
         <div class="fsnum">${n}</div>
@@ -422,7 +485,7 @@ function rFlow(sorted: any[]): string {
     return `<div class="card">
     <div class="ch"><div class="ci" style="background:var(--gray-bg);border:1px solid var(--gray-bd)">&#128203;</div>
     <div class="ct"><div class="clabel">Execution Flow</div><div class="ctitle">Steps in Order – ${sorted.length} top-level</div></div></div>
-    <div class="cb"><div class="flowline">${html}</div></div></div>`;
+    <div class="cb flow-cb"><div class="flowline">${html}</div></div></div>`;
 }
 
 function rDataMap(tables: Set<string>, conns: any[]): string {
@@ -574,7 +637,7 @@ const FV_CSS = `
   --green:#4ade80;--green-bg:rgba(74,222,128,.07);--green-bd:rgba(74,222,128,.2);
   --pink:#f472b6;--pink-bg:rgba(244,114,182,.07);--pink-bd:rgba(244,114,182,.2);
   --gray-bg:rgba(255,255,255,.04);--gray-bd:rgba(255,255,255,.09);
-  --r:8px;--rl:13px;--rxl:18px;
+  --r:0px;--rl:0px;--rxl:0px;
   --sans:'Plus Jakarta Sans',system-ui,sans-serif;--mono:'IBM Plex Mono',monospace;
   --shadow:0 0 0 1px rgba(255,255,255,.035),0 6px 24px rgba(0,0,0,.4);
 }
@@ -600,13 +663,13 @@ const FV_CSS = `
 .tab{display:flex;align-items:center;gap:6px;padding:0 14px;height:42px;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:color .15s,border-color .15s;white-space:nowrap;user-select:none}
 .tab:hover{color:var(--text)}.tab.active{color:var(--text);border-bottom-color:var(--teal)}
 .tab-ico{font-size:13px}
-.tab-badge{font-size:9px;font-weight:700;padding:1px 5px;border-radius:10px;background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-bd)}
+.tab-badge{font-size:9px;font-weight:700;padding:1px 5px;border-radius:0;background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-bd)}
 .tabcontent{flex:1;overflow-y:auto;min-height:0}
 .tabcontent::-webkit-scrollbar{width:5px}.tabcontent::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
 .tabpane{display:none;padding:20px 22px;flex-direction:column;gap:14px}.tabpane.active{display:flex}
 .card{background:var(--panel);border:1px solid var(--border);border-radius:var(--rxl);box-shadow:var(--shadow);overflow:hidden}
 .ch{display:flex;align-items:center;gap:9px;padding:12px 15px;border-bottom:1px solid var(--border);background:linear-gradient(180deg,rgba(255,255,255,.018) 0%,transparent 100%)}
-.ci{width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+.ci{width:26px;height:26px;border-radius:0;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
 .ct{flex:1;min-width:0}.clabel{font-size:10px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--muted)}
 .ctitle{font-size:13px;font-weight:700;letter-spacing:-.1px;margin-top:1px;overflow-wrap:break-word}.cb{padding:14px 16px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
@@ -617,9 +680,10 @@ const FV_CSS = `
 .kv{display:grid;grid-template-columns:88px 1fr;gap:5px 12px;font-size:12px}
 .kk{color:var(--muted);font-weight:500}.kvv{font-family:var(--mono);font-size:11px;word-break:break-all;color:var(--text)}
 .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
-.chip{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:500;background:var(--panel3);border:1px solid var(--border2);color:var(--text)}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:0;font-size:11px;font-weight:500;background:var(--panel3);border:1px solid var(--border2);color:var(--text)}
 .chip.teal{background:var(--teal-bg);border-color:var(--teal-bd);color:var(--teal)}
-.flowline{display:flex;flex-direction:column}
+.flowline{display:flex;flex-direction:column;min-width:300px}
+.flow-cb{overflow-x:auto}
 .fs{display:flex;align-items:stretch}
 .fsc{display:flex;flex-direction:column;align-items:center;width:36px;flex-shrink:0}
 .fsd{width:10px;height:10px;border-radius:50%;border:2px solid;margin-top:12px;flex-shrink:0;z-index:1}
@@ -627,13 +691,14 @@ const FV_CSS = `
 .fsb{flex:1;padding-bottom:6px}
 .fsc2{display:flex;align-items:center;gap:8px;padding:8px 11px;background:var(--panel2);border:1px solid var(--border);border-radius:var(--rl);transition:background .12s,border-color .12s}
 .fsc2.clickable{cursor:pointer}.fsc2:hover{background:var(--panel3);border-color:var(--border2)}
-.fsnum{width:20px;height:20px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;font-family:var(--mono);flex-shrink:0}
+.fsnum{width:20px;height:20px;border-radius:0;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;font-family:var(--mono);flex-shrink:0}
 .fsi{flex:1;min-width:0}
 .fsname{font-family:var(--mono);font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fsdesc{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
-.fstag{font-size:9px;font-weight:700;padding:2px 6px;border-radius:5px;flex-shrink:0;letter-spacing:.3px;white-space:nowrap}
-.expand-btn{width:16px;height:16px;border-radius:4px;background:var(--gray-bg);border:1px solid var(--gray-bd);display:flex;align-items:center;justify-content:center;font-size:8px;color:var(--muted);flex-shrink:0;transition:background .12s,transform .2s}
-.expand-btn.open{background:var(--panel3);transform:rotate(90deg)}
+.fstag{font-size:9px;font-weight:700;padding:2px 6px;border-radius:0;flex-shrink:0;letter-spacing:.3px;white-space:nowrap}
+.expand-btn{width:20px;height:20px;border-radius:0;background:var(--teal-bg);border:1px solid var(--teal-bd);display:flex;align-items:center;justify-content:center;color:var(--teal);flex-shrink:0;transition:background .12s,transform .2s;transform:rotate(-90deg);cursor:pointer}
+.expand-btn:hover{filter:brightness(1.2)}
+.expand-btn.open{transform:rotate(0deg)}
 .nested-tree{margin-top:4px;padding-left:16px;border-left:2px solid var(--border);margin-left:5px;display:none}.nested-tree.open{display:block}
 .branch-label{font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);padding:5px 0 4px 2px;display:flex;align-items:center;gap:5px;margin-top:3px}
 .branch-label:first-child{margin-top:0}.branch-label-dot{width:5px;height:5px;border-radius:50%;flex-shrink:0}
@@ -642,9 +707,9 @@ const FV_CSS = `
 .nl-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
 .nl-name{font-family:var(--mono);font-size:11px;font-weight:500;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nl-desc{font-size:10px;color:var(--muted);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nl-tag{font-size:9px;font-weight:700;padding:1px 5px;border-radius:4px;flex-shrink:0;white-space:nowrap}
-.nl-exp{width:13px;height:13px;border-radius:3px;background:var(--gray-bg);border:1px solid var(--gray-bd);display:flex;align-items:center;justify-content:center;font-size:8px;color:var(--muted);flex-shrink:0;transition:transform .2s}
-.nl-exp.open{transform:rotate(90deg)}
+.nl-tag{font-size:9px;font-weight:700;padding:1px 5px;border-radius:0;flex-shrink:0;white-space:nowrap}
+.nl-exp{width:16px;height:16px;border-radius:0;background:var(--teal-bg);border:1px solid var(--teal-bd);display:flex;align-items:center;justify-content:center;color:var(--teal);flex-shrink:0;transition:transform .2s;transform:rotate(-90deg)}
+.nl-exp.open{transform:rotate(0deg)}
 .sub-tree{padding-left:12px;border-left:2px solid var(--border);margin-left:3px;display:none;margin-top:3px}.sub-tree.open{display:block}
 .var-group{display:flex;align-items:stretch}
 .vgc{display:flex;flex-direction:column;align-items:center;width:36px;flex-shrink:0}
@@ -652,12 +717,12 @@ const FV_CSS = `
 .vg-line{flex:1;width:2px;background:linear-gradient(var(--border2),var(--border));margin-top:3px}.vgb{flex:1;padding-bottom:6px}
 .vg-hd{display:flex;align-items:center;gap:8px;padding:8px 11px;background:var(--panel2);border:1px solid var(--border);border-radius:var(--rl);cursor:pointer;transition:background .12s;user-select:none}
 .vg-hd:hover{background:var(--panel3);border-color:var(--border2)}
-.vg-ico{width:20px;height:20px;border-radius:5px;background:var(--gray-bg);border:1px solid var(--gray-bd);display:flex;align-items:center;justify-content:center;font-size:10px;flex-shrink:0}
+.vg-ico{width:20px;height:20px;border-radius:0;background:var(--gray-bg);border:1px solid var(--gray-bd);display:flex;align-items:center;justify-content:center;font-size:10px;flex-shrink:0}
 .vg-ttl{font-family:var(--mono);font-size:11px;font-weight:500;flex:1}.vg-cnt{font-size:10px;color:var(--muted);font-family:var(--mono)}
-.vg-chv{font-size:9px;color:var(--muted);transition:transform .2s;flex-shrink:0}.vg-chv.open{transform:rotate(180deg)}
+.vg-chv{width:18px;height:18px;border-radius:0;background:var(--teal-bg);border:1px solid var(--teal-bd);display:flex;align-items:center;justify-content:center;color:var(--teal);flex-shrink:0;transition:transform .2s}.vg-chv.open{transform:rotate(180deg)}
 .vg-items{padding:3px 0 0}
 .vg-item{display:flex;align-items:center;gap:7px;padding:5px 10px;background:var(--panel3);border:1px solid var(--border);border-radius:var(--r);font-size:11px;font-family:var(--mono);margin-bottom:3px}
-.vg-tag{font-size:9px;font-weight:700;padding:1px 5px;border-radius:4px;background:var(--purple-bg);color:var(--purple);border:1px solid var(--purple-bd);flex-shrink:0}
+.vg-tag{font-size:9px;font-weight:700;padding:1px 5px;border-radius:0;background:var(--purple-bg);color:var(--purple);border:1px solid var(--purple-bd);flex-shrink:0}
 .vg-nm{color:var(--text);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vg-tp{font-size:10px;color:var(--muted)}
 .ct-teal .fsd{border-color:var(--teal);background:var(--teal)}.ct-teal .fsl{background:linear-gradient(var(--teal),var(--border))}.ct-teal .fsnum{background:var(--teal-bg);color:var(--teal)}.ct-teal .fsname{color:var(--teal)}.ct-teal .fstag{background:var(--teal-bg);color:var(--teal);border:1px solid var(--teal-bd)}
 .ct-blue .fsd{border-color:var(--blue);background:var(--blue)}.ct-blue .fsl{background:linear-gradient(var(--blue),var(--border))}.ct-blue .fsnum{background:var(--blue-bg);color:var(--blue)}.ct-blue .fstag{background:var(--blue-bg);color:var(--blue);border:1px solid var(--blue-bd)}
@@ -675,7 +740,7 @@ const FV_CSS = `
 .ri.warn .ri-label{color:var(--amber)}.ri.good .ri-label{color:var(--green)}.ri.info .ri-label{color:var(--blue)}.ri-text{color:var(--muted)}
 .connrows{display:flex;flex-direction:column;gap:6px}
 .cr{display:flex;align-items:center;gap:10px;padding:9px 12px;background:var(--panel2);border:1px solid var(--border);border-radius:var(--rl)}
-.ci2{width:26px;height:26px;border-radius:7px;background:var(--blue-bg);border:1px solid var(--blue-bd);display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}
+.ci2{width:26px;height:26px;border-radius:0;background:var(--blue-bg);border:1px solid var(--blue-bd);display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}
 .cname{font-size:12px;font-weight:600;font-family:var(--mono)}.cref{font-size:10px;color:var(--muted);margin-top:1px}
 `;
 

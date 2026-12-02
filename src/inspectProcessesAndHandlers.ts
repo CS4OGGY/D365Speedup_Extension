@@ -20,13 +20,10 @@ export async function run({ logicalName, flowFilter = "reference" }: RunValues):
     const stripBraces = (g: any): string => String(g || "").replace(/[{}]/g, "");
     const link = (href: string, text: string): string => `<a href="${href}" target="_blank" class="link-cell">${text || ""}</a>`;
 
-    const pad = (n: number): string => String(n).padStart(2, "0");
-    const fmtUtc = (d: any): string => {
+    const fmtLocal = (d: any): string => {
       if (!d) return "";
       const dt = new Date(d);
-      return `${pad(dt.getUTCDate())}-${pad(dt.getUTCMonth() + 1)}-${dt.getUTCFullYear()} ${pad(
-        dt.getUTCHours()
-      )}:${pad(dt.getUTCMinutes())}`;
+      return isNaN(dt.getTime()) ? "" : dt.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
     };
 
     const wfCat: Record<number, string> = { 0: "Workflow", 1: "Dialog", 2: "Business Rule", 3: "Action", 4: "BPF", 5: "Cloud Flow" };
@@ -100,7 +97,8 @@ export async function run({ logicalName, flowFilter = "reference" }: RunValues):
       Name: link(urlWF(w.workflowid), w.name),
       Category: wfCat[w.category] ?? w.category,
       State: wfState(w.statecode),
-      "Modified (UTC)": fmtUtc(w.modifiedon),
+      "Modified (UTC)": fmtLocal(w.modifiedon),
+      "__sort_Modified (UTC)": w.modifiedon || "",
     }));
 
     // =====================================================================
@@ -337,7 +335,8 @@ export async function run({ logicalName, flowFilter = "reference" }: RunValues):
       "Tables": [...r.tabs].join(", "),
       Owner: ownerNames[i] || "",
       "Modified By": modifiedByNames[i] || "",
-      "Modified On": fmtUtc(r.w.modifiedon),
+      "Modified On": fmtLocal(r.w.modifiedon),
+      "__sort_Modified On": r.w.modifiedon || "",
     }));
 
     const flowDataMap: Record<string, any> = {};
@@ -563,7 +562,8 @@ export async function run({ logicalName, flowFilter = "reference" }: RunValues):
           Status: statusLabel(s.statuscode),
           Rank: s.rank ?? "",
           Filtering: s.filteringattributes || "",
-          "Modified (UTC)": fmtUtc(s.modifiedon),
+          "Modified (UTC)": fmtLocal(s.modifiedon),
+          "__sort_Modified (UTC)": s.modifiedon || "",
         };
       })
       .filter(Boolean);

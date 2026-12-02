@@ -2,7 +2,7 @@
 
 > Accelerate Dynamics 365 customization and development with smart tools and generators.
 
-![Version](https://img.shields.io/badge/version-1.2.2-blue)
+![Version](https://img.shields.io/badge/version-1.2.4-blue)
 ![Manifest](https://img.shields.io/badge/manifest-v3-green)
 ![Chrome](https://img.shields.io/badge/Chrome-supported-yellow?logo=google-chrome)
 ![Edge](https://img.shields.io/badge/Edge-supported-blue?logo=microsoft-edge)
@@ -113,6 +113,12 @@ All links open in a new tab. Quick Links requires a D365 page to be open to reso
 6. Results appear as interactive grids or copyable code
 
 **Tip:** Click the side panel icon in the top bar to switch to a persistent side panel view, keeping the tool open while you navigate D365.
+
+---
+
+## Privacy
+
+No data is collected or transmitted externally. All operations run entirely within your active browser tab. The extension stores your favourites and theme preference locally in the browser.
 
 ---
 

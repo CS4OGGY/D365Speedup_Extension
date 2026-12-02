@@ -1,6 +1,26 @@
 
 import { render as renderFlowViz } from './flowVisualizer.js';
 
+const TOOL_ICONS: Record<string, string> = {
+  auditHistory:                `<svg viewBox="0 0 16 16" fill="none" stroke="#10b981" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><circle cx="8" cy="8" r="6.5"/><polyline points="8,4.5 8,8 10.5,10"/></svg>`,
+  recordCounter:               `<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="1" y="9" width="3" height="6" rx="0.5" fill="#f97316"/><rect x="6" y="5" width="3" height="10" rx="0.5" fill="#f97316"/><rect x="11" y="2" width="3" height="13" rx="0.5" fill="#f97316"/></svg>`,
+  fetchxmlTester:              `<svg viewBox="0 0 16 16" fill="none" stroke="#0ea5e9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><polyline points="4,5 1,8 4,11"/><polyline points="12,5 15,8 12,11"/><line x1="9.5" y1="2.5" x2="6.5" y2="13.5"/></svg>`,
+  getTableData:                `<svg viewBox="0 0 16 16" fill="none" stroke="#14b8a6" stroke-width="1.5" xmlns="http://www.w3.org/2000/svg"><rect x="1" y="2" width="14" height="12" rx="1"/><line x1="1" y1="6" x2="15" y2="6"/><line x1="6" y1="6" x2="6" y2="14"/></svg>`,
+  powerAutomates:              `<svg viewBox="0 0 16 16" fill="#3b82f6" xmlns="http://www.w3.org/2000/svg"><polygon points="9,1 3.5,9 7.5,9 7,15 12.5,7 8.5,7"/></svg>`,
+  inspectTableAssets:          `<svg viewBox="0 0 16 16" fill="none" stroke="#6366f1" stroke-width="1.4" stroke-linecap="round" xmlns="http://www.w3.org/2000/svg"><circle cx="8" cy="8" r="2.2"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.42 1.42M11.53 11.53l1.42 1.42M3.05 12.95l1.42-1.42M11.53 4.47l1.42-1.42"/></svg>`,
+  fieldDependencies:           `<svg viewBox="0 0 16 16" fill="none" stroke="#f59e0b" stroke-width="1.5" stroke-linecap="round" xmlns="http://www.w3.org/2000/svg"><path d="M6 10.5l-2 2a2.5 2.5 0 0 1-3.5-3.5l3.5-3.5a2.5 2.5 0 0 1 3.5 0"/><path d="M10 5.5l2-2a2.5 2.5 0 0 1 3.5 3.5L12 10.5a2.5 2.5 0 0 1-3.5 0"/></svg>`,
+  solutionTables:              `<svg viewBox="0 0 16 16" fill="#0d9488" xmlns="http://www.w3.org/2000/svg"><rect x="1" y="2" width="14" height="2.5" rx="0.5"/><rect x="1" y="6.5" width="14" height="2.5" rx="0.5" opacity="0.8"/><rect x="1" y="11" width="9" height="2.5" rx="0.5" opacity="0.6"/></svg>`,
+  generateWrapper:             `<svg viewBox="0 0 16 16" fill="none" stroke="#8b5cf6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M5 2H4a1 1 0 0 0-1 1v3L1 8l2 2v3a1 1 0 0 0 1 1h1"/><path d="M11 2h1a1 1 0 0 1 1 1v3l2 2-2 2v3a1 1 0 0 1-1 1h-1"/></svg>`,
+  listTableAttributes:         `<svg viewBox="0 0 16 16" fill="none" stroke="#0891b2" stroke-width="1.5" xmlns="http://www.w3.org/2000/svg"><rect x="1" y="2" width="14" height="12" rx="1"/><line x1="1" y1="6" x2="15" y2="6"/><line x1="5" y1="6" x2="5" y2="14"/><line x1="10" y1="6" x2="10" y2="14"/></svg>`,
+  generateRelationshipDiagram: `<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="2" cy="8" r="1.6" fill="#a855f7"/><circle cx="8" cy="2" r="1.6" fill="#a855f7"/><circle cx="8" cy="14" r="1.6" fill="#a855f7"/><circle cx="14" cy="8" r="1.6" fill="#a855f7"/><line x1="3.5" y1="7.2" x2="6.4" y2="3.2" stroke="#a855f7" stroke-width="1.2"/><line x1="3.5" y1="8.8" x2="6.4" y2="12.8" stroke="#a855f7" stroke-width="1.2"/><line x1="9.6" y1="3.2" x2="12.5" y2="7.2" stroke="#a855f7" stroke-width="1.2"/><line x1="9.6" y1="12.8" x2="12.5" y2="8.8" stroke="#a855f7" stroke-width="1.2"/></svg>`,
+  findFieldOnForm:             `<svg viewBox="0 0 16 16" fill="none" stroke="#0ea5e9" stroke-width="1.5" stroke-linecap="round" xmlns="http://www.w3.org/2000/svg"><circle cx="6.5" cy="6.5" r="4"/><line x1="9.5" y1="9.5" x2="14.5" y2="14.5"/></svg>`,
+  searchUsersByRole:           `<svg viewBox="0 0 16 16" fill="none" stroke="#3b82f6" stroke-width="1.5" stroke-linecap="round" xmlns="http://www.w3.org/2000/svg"><circle cx="6" cy="5" r="2.5"/><path d="M1 14c0-3 2-4.5 5-4.5s5 1.5 5 4.5"/><circle cx="12.5" cy="5" r="1.8"/><path d="M12.5 9.2c2.2 0 3.5 1.2 3.5 3.3"/></svg>`,
+  getUserDetails:              `<svg viewBox="0 0 16 16" fill="none" stroke="#22c55e" stroke-width="1.5" stroke-linecap="round" xmlns="http://www.w3.org/2000/svg"><circle cx="8" cy="5" r="3"/><path d="M2 14c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/></svg>`,
+  privilegeChecker:            `<svg viewBox="0 0 16 16" fill="none" stroke="#8b5cf6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M8 1.5L2 4v4c0 3.5 2.5 5.8 6 7 3.5-1.2 6-3.5 6-7V4z"/><polyline points="5.5,8 7,9.5 10.5,6"/></svg>`,
+  pluginTraceLogs:             `<svg viewBox="0 0 16 16" fill="none" stroke="#f97316" stroke-width="1.5" stroke-linecap="round" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="1" width="10" height="13" rx="1.5"/><line x1="5.5" y1="5" x2="10.5" y2="5"/><line x1="5.5" y1="8" x2="10.5" y2="8"/><line x1="5.5" y1="11" x2="8.5" y2="11"/></svg>`,
+  flowHealth:                  `<svg viewBox="0 0 16 16" fill="none" stroke="#ec4899" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M8 13.5C8 13.5 1.5 9.5 1.5 5.8a3.1 3.1 0 0 1 5.5-2A3.1 3.1 0 0 1 14.5 5.8c0 3.7-6.5 7.7-6.5 7.7z"/></svg>`,
+};
+
 interface SnippetInputOption { label?: string; value?: string; }
 interface SnippetDataSource {
   entity: string; select: string[]; orderby?: string; top?: number;
@@ -13,12 +33,12 @@ interface SnippetInput {
   required?: boolean; areaRows?: number; autopopulate?: boolean; readonly?: boolean;
   populateFrom?: string; options?: SnippetInputOption[]; dataSource?: SnippetDataSource;
   defaultValue?: string; showWhen?: { inputId: string; value: string }; appendSuffix?: string; stripSpaces?: boolean;
-  tooltip?: string;
+  tooltip?: string; showAutopopulateHint?: boolean;
 }
 interface Snippet {
   id: string; title: string; description: string; script: string;
   inputs?: SnippetInput[]; outputType?: string; outputSubType?: string;
-  copyButtonRequired?: boolean; note?: string; noteShowWhen?: { inputId: string; value: string }; runMode?: string; inputNote?: string;
+  copyButtonRequired?: boolean; note?: string; noteShowWhen?: { inputId: string; value: string }; runMode?: string; inputNote?: string; inputRefresh?: boolean;
 }
 interface Category { categoryName: string; categoryIcon?: string; snippets: Snippet[]; description?: string; }
 interface PageContext {
@@ -225,12 +245,24 @@ D365Speedup.Helpers = {
             const pageCtx = XrmContext.Utility?.getPageContext?.();
             const page = XrmContext.Page;
 
+            // Parse record ID, table name and page type directly from the URL -
+            // avoids relying on the deprecated Xrm.Page API where possible.
+            const _sp = new URLSearchParams(window.location.search);
+            const _hp = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+            const _urlGet = (k: string) => _sp.get(k) || _hp.get(k) || "";
+            const urlCtx = {
+              etn:      _urlGet("etn"),
+              id:       _urlGet("id").replace(/[{}]/g, ""),
+              pagetype: _urlGet("pagetype"),
+            };
+
             const environmentId = globalCtx.organizationSettings?.bapEnvironmentId || "";
 
             const clientUrl = globalCtx.getClientUrl?.() || "";
 
             const logicalName =
               pageCtx?.input?.entityName ||
+              urlCtx.etn ||
               page?.data?.entity?.getEntityName?.() || "";
 
             const displayName =
@@ -239,10 +271,12 @@ D365Speedup.Helpers = {
                 ? logicalName.charAt(0).toUpperCase() + logicalName.slice(1)
                 : "");
 
-            const recordId = (page?.data?.entity?.getId?.() || "").toString().trim().replace(/[{}]/g, "");
+            const recordId =
+              urlCtx.id ||
+              (page?.data?.entity?.getId?.() || "").toString().trim().replace(/[{}]/g, "");
 
             const appId = globalCtx?.organizationSettings?.organizationId || "";
-            const pageType = pageCtx?.input?.pageType || "";
+            const pageType = pageCtx?.input?.pageType || urlCtx.pagetype || "";
 
             const userCtx = globalCtx.userSettings || {};
             const userId = userCtx.userId?.replace(/[{}]/g, "") || "";
@@ -783,6 +817,7 @@ D365Speedup.Helpers = {
         columnMeta: Record<string, { filterType: string }>;
         globalSearchInput: HTMLInputElement | null;
         refreshButton: HTMLButtonElement | null;
+        titleBar: HTMLElement | null;
         titleLeft: HTMLElement | null;
         chevron: HTMLElement | null;
         colgroup: HTMLElement | null;
@@ -808,6 +843,7 @@ D365Speedup.Helpers = {
 
           this.globalSearchInput = null;
           this.refreshButton = null;
+          this.titleBar = null;
           this.titleLeft = null;
           this.chevron = null;
           this.colgroup = null;
@@ -854,12 +890,12 @@ D365Speedup.Helpers = {
               if (colSet.has(k) && !ordered.includes(k)) ordered.push(k);
             });
             cols.forEach((k) => {
-              if (!ordered.includes(k)) ordered.push(k);
+              if (!ordered.includes(k) && !k.startsWith("__")) ordered.push(k);
             });
             return ordered;
           }
 
-          return cols;
+          return cols.filter((k) => !k.startsWith("__"));
         }
 
         computeDistinctValues(): Record<string, string[]> {
@@ -892,13 +928,14 @@ D365Speedup.Helpers = {
 
           const titleBar = document.createElement("div");
           titleBar.className = "table-title-bar";
+          this.titleBar = titleBar;
 
           const titleLeft = document.createElement("div");
           titleLeft.className = "table-title-left";
 
           const chevron = document.createElement("span");
           chevron.className = "chevron-icon";
-          chevron.innerHTML = "&#9660;";
+          chevron.innerHTML = `<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 5L7 9L11 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
           const datasetNameEl = document.createElement("span");
           datasetNameEl.className = "dataset-name";
@@ -1081,19 +1118,13 @@ D365Speedup.Helpers = {
             });
           }
 
-          // collapse toggle (always available)
-          if (this.chevron) {
-            this.chevron.addEventListener("click", (e: MouseEvent) => {
-              if ((e.target as Element).closest(".global-search-input") || (e.target as Element).closest(".refresh-button")) return;
-
-              this.container.classList.toggle("collapsed");
-
-              // keep search + refresh hidden when collapsed, visible when expanded
-              if (typeof (this as any)._applyCollapsedUi === "function") {
-                (this as any)._applyCollapsedUi();
-              }
-            });
-          }
+          // collapse toggle - chevron only
+          if (this.chevron) this.chevron.addEventListener("click", () => {
+            this.container.classList.toggle("collapsed");
+            if (typeof (this as any)._applyCollapsedUi === "function") {
+              (this as any)._applyCollapsedUi();
+            }
+          });
 
           document.addEventListener("click", (e: MouseEvent) => {
             if ((this.filterPopup as HTMLElement).classList.contains("hidden")) return;
@@ -1348,6 +1379,9 @@ D365Speedup.Helpers = {
                 return Number.isFinite(ms) ? ms : null;
               };
 
+              const sortKey = `__sort_${key}`;
+              const hasSortKey = rows.length > 0 && rows[0] != null && sortKey in rows[0];
+
               const sample = rows
                 .slice(0, 50)
                 .map((r: any) => r?.[key])
@@ -1369,9 +1403,9 @@ D365Speedup.Helpers = {
                 const av = a?.[key];
                 const bv = b?.[key];
 
-                if (sortMode === "date") {
-                  const da = toDateMs(av);
-                  const db = toDateMs(bv);
+                if (hasSortKey || sortMode === "date") {
+                  const da = toDateMs(hasSortKey ? a?.[sortKey] : av);
+                  const db = toDateMs(hasSortKey ? b?.[sortKey] : bv);
                   if (da === null && db === null) return 0;
                   if (da === null) return 1;
                   if (db === null) return -1;
@@ -1556,25 +1590,106 @@ D365Speedup.Handlers = {
               </div>
               <p class="info-card-tagline">Accelerate Dynamics 365 customization and development with smart tools and generators.</p>
               <div class="info-card-divider"></div>
-              <div class="info-card-row"><span class="info-label">GitHub</span><a href="https://github.com/CS4OGGY/D365Speedup_ChromeExtension" target="_blank" class="info-card-link">github.com/CS4OGGY/D365Speedup_ChromeExtension</a></div>
-              <div class="info-card-row"><span class="info-label">Feedback</span><a href="https://github.com/CS4OGGY/D365Speedup_ChromeExtension/issues" target="_blank" class="info-card-link">Report an issue on GitHub</a></div>
+              <div class="info-card-row"><span class="info-label">GitHub</span><a href="https://github.com/CS4OGGY/D365Speedup_Extension" target="_blank" class="info-card-link">github.com/CS4OGGY/D365Speedup_Extension</a></div>
+              <div class="info-card-row"><span class="info-label">Feedback</span><a href="https://github.com/CS4OGGY/D365Speedup_Extension/issues" target="_blank" class="info-card-link">Report an issue on GitHub</a></div>
               <div class="info-card-divider"></div>
-              <div class="info-card-section-title">What's New</div>
-              <ul class="info-card-whats-new">
-                <li><strong>v1.1</strong>
-                  <ul>
-                    <li>🌙 Dark / Light mode toggle — switch themes instantly, preference saved automatically</li>
-                    <li>🔍 Find Field on Form — new tool to locate any field across tabs and sections on the active record form</li>
-                    <li>💡 Field tips — info tooltips on inputs with usage instructions</li>
-                    <li>⚡ General UX improvements — cleaner output tables, better back button, panel highlights</li>
+              <div class="info-card-section-title wn-header" id="wnHeader">
+                <span>What's New</span>
+                <span class="chevron-icon" id="wnChevron">
+                  <svg width="12" height="12" viewBox="0 0 14 14" fill="none"><path d="M3 5L7 9L11 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </span>
+              </div>
+              <div class="wn-list" id="wnList">
+                <div class="wn-entry">
+                  <div class="wn-toggle open" data-wn="wn-124">
+                    <span class="wn-chevron">&#9656;</span><strong>v1.2.4</strong>
+                  </div>
+                  <ul class="wn-body" id="wn-124">
+                    <li>📋 Audit History - new tool to view record change history with summary stats and field-level changes</li>
                   </ul>
-                </li>
-                <li><strong>v1.0</strong> — Initial release</li>
-              </ul>
+                </div>
+                <div class="wn-entry">
+                  <div class="wn-toggle" data-wn="wn-123">
+                    <span class="wn-chevron">&#9656;</span><strong>v1.2.3</strong><span class="wn-summary"> - UI polish and Refresh context</span>
+                  </div>
+                  <ul class="wn-body" id="wn-123" style="display:none">
+                    <li>✨ UI polish - input heights, dropdown consistency, Run button prominence</li>
+                    <li>↺ Refresh context - re-read pre-filled values from the current page without going back</li>
+                    <li>🔙 Back button now shows label for clarity</li>
+                    <li>💡 Pre-fill hints on Record Id and user fields</li>
+                  </ul>
+                </div>
+                <div class="wn-entry">
+                  <div class="wn-toggle" data-wn="wn-122">
+                    <span class="wn-chevron">&#9656;</span><strong>v1.2.2</strong><span class="wn-summary"> - Icons, Quick Links, solution lookup</span>
+                  </div>
+                  <ul class="wn-body" id="wn-122" style="display:none">
+                    <li>🎨 Icons - every tool now has its own icon in Favourites, the sidebar nav, and the tool title bar</li>
+                    <li>🔗 Quick Links - refreshed with individual icons per shortcut</li>
+                    <li>🔍 Solution lookup - now accepts both unique name and display name across all solution tools</li>
+                  </ul>
+                </div>
+                <div class="wn-entry">
+                  <div class="wn-toggle" data-wn="wn-121">
+                    <span class="wn-chevron">&#9656;</span><strong>v1.2.1</strong><span class="wn-summary"> - FetchXML improvements, dark mode, sidebar fix</span>
+                  </div>
+                  <ul class="wn-body" id="wn-121" style="display:none">
+                    <li>🔗 FetchXML aggregate - rich field picker with type badges, smart function filtering by data type, alias auto-update</li>
+                    <li>🐛 Bug fixes - stale XML on aggregate toggle, sort alias mismatch errors</li>
+                    <li>🌙 Dark mode - improved text readability across all tools</li>
+                    <li>📌 Sidebar - stays scoped to the tab it was opened on</li>
+                  </ul>
+                </div>
+                <div class="wn-entry">
+                  <div class="wn-toggle" data-wn="wn-12">
+                    <span class="wn-chevron">&#9656;</span><strong>v1.2</strong><span class="wn-summary"> - FetchXML Builder, Field Dependencies, Power Automates</span>
+                  </div>
+                  <ul class="wn-body" id="wn-12" style="display:none">
+                    <li>🔗 FetchXML Builder - visual query builder with relationships, filters, sort &amp; aggregate</li>
+                    <li>🕸️ Field Dependencies - visualise which fields depend on each other on the form</li>
+                    <li>⚡ Power Automate preview - browse and inspect flows linked to the current record</li>
+                  </ul>
+                </div>
+                <div class="wn-entry">
+                  <div class="wn-toggle" data-wn="wn-11">
+                    <span class="wn-chevron">&#9656;</span><strong>v1.1</strong><span class="wn-summary"> - Dark/Light toggle, Find Field on Form, UX improvements</span>
+                  </div>
+                  <ul class="wn-body" id="wn-11" style="display:none">
+                    <li>Dark/Light toggle</li>
+                    <li>Find Field on Form</li>
+                    <li>UX improvements</li>
+                  </ul>
+                </div>
+                <div class="wn-entry">
+                  <div class="wn-toggle" data-wn="wn-10">
+                    <span class="wn-chevron">&#9656;</span><strong>v1.0</strong><span class="wn-summary"> - Initial release</span>
+                  </div>
+                  <ul class="wn-body" id="wn-10" style="display:none">
+                    <li>Initial release</li>
+                  </ul>
+                </div>
+              </div>
               <div class="info-card-divider"></div>
               <p class="info-card-privacy">Privacy: No data is collected or stored externally. All operations run directly in the active browser tab.</p>
             </div>
           `;
+          const wnHeader = contentArea.querySelector('#wnHeader') as HTMLElement;
+          const wnList = contentArea.querySelector('#wnList') as HTMLElement;
+          const wnChevron = contentArea.querySelector('#wnChevron') as HTMLElement;
+          wnHeader.addEventListener('click', () => {
+            const open = wnList.style.display === 'none';
+            wnList.style.display = open ? '' : 'none';
+            wnChevron.style.transform = open ? '' : 'rotate(-90deg)';
+          });
+
+          contentArea.querySelectorAll('.wn-toggle').forEach(toggle => {
+            toggle.addEventListener('click', () => {
+              const id = (toggle as HTMLElement).dataset.wn!;
+              const body = contentArea.querySelector('#' + id) as HTMLElement;
+              const isOpen = toggle.classList.toggle('open');
+              body.style.display = isOpen ? '' : 'none';
+            });
+          });
           return;
         }
       });
@@ -1645,7 +1760,7 @@ D365Speedup.Handlers = {
       contentArea.innerHTML = `
         <div class="empty-state">
           <div class="empty-state-icon">⚡</div>
-          <p>No favorite tools yet.<br/>Use ★ to pin your most used tools!</p>
+          <p>Browse tools from the <strong>☰</strong> icon in the top right corner,<br/>then use <strong>★</strong> to pin your favourites here.</p>
         </div>`;
       return;
     }
@@ -1659,6 +1774,7 @@ D365Speedup.Handlers = {
       return `
         <div class="fav-card" data-id="${snippet.id}">
           <div class="fav-header">
+            ${TOOL_ICONS[snippet.id] ? `<div class="fav-icon">${TOOL_ICONS[snippet.id]}</div>` : ''}
             <div class="fav-title-wrap">
               <span class="fav-title">${snippet.title}</span>
             </div>
@@ -1755,7 +1871,7 @@ D365Speedup.Handlers = {
         const item = document.createElement("div");
         item.className = "menu-item";
         item.dataset.item = snippet.id;
-        item.innerHTML = `<span class="sub-icon">${snippet.categoryIcon || "📁"}</span>${snippet.title}`;
+        item.innerHTML = `<span class="sub-icon">${TOOL_ICONS[snippet.id] ?? snippet.categoryIcon ?? "📁"}</span>${snippet.title}`;
         item.title = snippet.description;
         item.addEventListener("click", () => D365Speedup.Handlers.openSnippet(snippet, item));
         menu.appendChild(item);
@@ -1789,7 +1905,7 @@ D365Speedup.Handlers = {
         const item = document.createElement("div");
         item.className = "menu-item";
         item.dataset.item = snippet.id;
-        item.innerHTML = `<span class="sub-icon">🪄</span>${snippet.title}`;
+        item.innerHTML = `<span class="sub-icon">${TOOL_ICONS[snippet.id] ?? '🪄'}</span>${snippet.title}`;
         item.title = snippet.description;
         item.addEventListener("click", () => D365Speedup.Handlers.openSnippet(snippet, item));
         menu.appendChild(item);
@@ -1832,8 +1948,10 @@ D365Speedup.Handlers = {
     contentTitle.innerHTML = `
       <span class="back-btn" id="backBtn" title="Back to main menu"><svg viewBox="0 0 13 13" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path d="M8.5 2L4 6.5L8.5 11" stroke="#00b4d8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
-      </svg></span>
+      </svg><span class="back-label">Back</span></span>
+      ${TOOL_ICONS[snippet.id] ? `<span class="tool-title-icon">${TOOL_ICONS[snippet.id]}</span>` : ''}
       <span style="vertical-align: top; padding-left: 8px;vertical-align: baseline;padding-right: 8px;">${snippet.title}</span>
+      ${snippet.description ? `<i class="tool-info-icon" data-tip="${snippet.description.replace(/"/g, "&quot;")}">i</i>` : ""}
       <span style="position:relative; display:inline-block; vertical-align: baseline;">
         <span id="favToggle"
               title="${isFav ? "Remove from favorites" : "Add to favorites"}"
@@ -1977,6 +2095,13 @@ D365Speedup.Handlers = {
             ${controlHtml}
             ${(isRadio || isCheckbox || isFxb) ? "" : `<span class="clear-btn" title="Clear">✖</span>`}
           </div>
+          ${(input.showAutopopulateHint && input.autopopulate && input.populateFrom && context[input.populateFrom])
+            ? `<p class="autopopulate-hint">💡 ${
+                input.populateFrom === 'userEmail' ? 'Pre-filled from current logged in user. Clear to search a different user.' :
+                input.populateFrom === 'recordId'  ? 'Pre-filled from the open record.' :
+                'Pre-filled from current page. Clear to search a different table.'
+              }</p>`
+            : ""}
         </div>
       `;
     });
@@ -1988,19 +2113,20 @@ D365Speedup.Handlers = {
           <div class="tab-item" data-tab="output">Output</div>
         </div>
 
-        <div class="tab-content active" id="tab-input">
+        <div class="tab-content active${snippet.inputRefresh ? ' has-refresh' : ''}" id="tab-input">
+          ${snippet.inputRefresh ? `<button id="refreshContextBtn" class="btn-refresh-context" title="Re-read values from the current page">↺ Refresh</button>` : ""}
           <div class="snippet-inputs">${inputsHTML}</div>
           ${snippet.inputNote ? `<p class="snippet-note" style="margin:6px 0 0;padding-left:0;">${snippet.inputNote}</p>` : ""}
           <div class="btn-group">
-            <button id="runBtn" class="btn-primary">Run</button>
+            <button id="runBtn" class="btn-primary">▶ Run</button>
           </div>
         </div>
 
         <div class="tab-content" id="tab-output">
           <div class="output-wrapper">
             ${snippet.outputType === "code"
-              ? `<pre id="outputText" class="output-code"><span class="output-hint">Fill in the inputs and press <strong class="output-hint-run">Run</strong> (bottom) to see results here.</span></pre>`
-              : `<div id="outputText" class="output-text"><span class="output-hint">Fill in the inputs and press <strong class="output-hint-run">Run</strong> (bottom) to see results here.</span></div>`
+              ? `<pre id="outputText" class="output-code"><span class="output-hint">Fill in the inputs and press <strong class="output-hint-run">▶ Run</strong> to see results here.</span></pre>`
+              : `<div id="outputText" class="output-text"><span class="output-hint">Fill in the inputs and press <strong class="output-hint-run">▶ Run</strong> to see results here.</span></div>`
             }
             ${snippet.copyButtonRequired
               ? `<button id="hoverCopyBtn" class="hover-copy-btn" title="Copy" style="display:none;">📑Copy</button>`
@@ -2038,7 +2164,7 @@ D365Speedup.Handlers = {
         const wrapper = el.closest(".input-wrapper-dv") || el.closest(".input-wrapper");
         const clearBtn = wrapper?.querySelector(".clear-btn") as HTMLElement | null;
 
-        // Wire up fetchxml-builder — mount immediately (no mode-toggle tabs)
+        // Wire up fetchxml-builder - mount immediately (no mode-toggle tabs)
         if (input.type === "fetchxml-builder") {
           const group = el.closest("[data-input-id]") as HTMLElement | null;
           if (!group) return;
@@ -2207,6 +2333,28 @@ D365Speedup.Handlers = {
       });
     }
 
+    // Refresh context button
+    const refreshContextBtn = document.getElementById("refreshContextBtn");
+    if (refreshContextBtn) {
+      refreshContextBtn.addEventListener("click", async () => {
+        const freshContext: any = await D365Speedup.Helpers.getContextInfo();
+        snippet.inputs!.forEach((input: SnippetInput) => {
+          if (!input.autopopulate || !input.populateFrom) return;
+          const el = document.getElementById(input.id) as HTMLInputElement | null;
+          if (!el) return;
+          el.value = "";
+          if (!freshContext[input.populateFrom]) return;
+          const raw = input.stripSpaces
+            ? (freshContext[input.populateFrom] as string).replace(/\s+/g, "")
+            : (freshContext[input.populateFrom] as string);
+          el.value = input.appendSuffix && !raw.endsWith(input.appendSuffix)
+            ? raw + input.appendSuffix
+            : raw;
+        });
+        D365Speedup.Helpers.showToast("Context refreshed");
+      });
+    }
+
     // Favorite toggle
     const favIcon = document.getElementById("favToggle");
     if (favIcon) {
@@ -2256,24 +2404,24 @@ D365Speedup.Handlers = {
       ? `https://admin.powerplatform.microsoft.com/manage/environments/environment/${environmentId}/hub`
       : `https://admin.powerplatform.microsoft.com`;
 
-    const links: { title: string; url: string }[] = [
-      { title: "Advanced Find (Classic)", url: `${baseUrl}/main.aspx?pagetype=advancedfind` },
-      { title: "Solutions (Classic)", url: oldSolutionsUrl },
-      { title: "Solutions (Modern)", url: newSolutionsUrl },
-      { title: "Plugin Trace Logs", url: `${baseUrl}/main.aspx?etn=plugintracelog&pagetype=entitylist` },
-      { title: "Data Import", url: `${baseUrl}/main.aspx?etc=4412&pagetype=entitylist&forceClassic=1` },
-      { title: "Duplicate Detection Rules", url: `${baseUrl}/main.aspx?etn=duplicaterule&pagetype=entitylist` },
-      { title: "Bulk Delete Jobs", url: `${baseUrl}/main.aspx?etn=bulkdeleteoperation&pagetype=entitylist` },
-      { title: "Power Apps Admin", url: adminPowerAppsUrl },
-      { title: "Known Issues", url: "https://admin.powerplatform.microsoft.com/support/knownIssues" },
-      { title: "D365 Diagnostics", url: `${baseUrl}/tools/diagnostics/diag.aspx` }
+    const links: { title: string; url: string; icon: string }[] = [
+      { title: "Advanced Find (Classic)", url: `${baseUrl}/main.aspx?pagetype=advancedfind`,                          icon: `<svg viewBox="0 0 16 16" fill="none" stroke="#6366f1" stroke-width="1.5" stroke-linecap="round" xmlns="http://www.w3.org/2000/svg"><circle cx="6.5" cy="6.5" r="4"/><line x1="9.5" y1="9.5" x2="14.5" y2="14.5"/></svg>` },
+      { title: "Solutions (Classic)",     url: oldSolutionsUrl,                                                       icon: `<svg viewBox="0 0 16 16" fill="none" stroke="#0ea5e9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><rect x="1.5" y="1.5" width="13" height="13" rx="2"/><path d="M6 6h4M6 10h2"/></svg>` },
+      { title: "Solutions (Modern)",      url: newSolutionsUrl,                                                       icon: `<svg viewBox="0 0 16 16" fill="none" stroke="#0891b2" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="9" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="1.5" y="9" width="5.5" height="5.5" rx="1"/><rect x="9" y="9" width="5.5" height="5.5" rx="1"/></svg>` },
+      { title: "Plugin Trace Logs",       url: `${baseUrl}/main.aspx?etn=plugintracelog&pagetype=entitylist`,        icon: `<svg viewBox="0 0 16 16" fill="none" stroke="#f97316" stroke-width="1.5" stroke-linecap="round" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="1" width="10" height="13" rx="1.5"/><line x1="5.5" y1="5" x2="10.5" y2="5"/><line x1="5.5" y1="8" x2="10.5" y2="8"/><line x1="5.5" y1="11" x2="8.5" y2="11"/></svg>` },
+      { title: "Data Import",             url: `${baseUrl}/main.aspx?etc=4412&pagetype=entitylist&forceClassic=1`,   icon: `<svg viewBox="0 0 16 16" fill="none" stroke="#22c55e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><polyline points="8,1 8,10"/><polyline points="4.5,6.5 8,10 11.5,6.5"/><path d="M2 12v1.5a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V12"/></svg>` },
+      { title: "Duplicate Detection Rules", url: `${baseUrl}/main.aspx?etn=duplicaterule&pagetype=entitylist`,       icon: `<svg viewBox="0 0 16 16" fill="none" stroke="#f59e0b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><rect x="1" y="4" width="9" height="10" rx="1"/><path d="M5 4V3a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-1"/></svg>` },
+      { title: "Bulk Delete Jobs",        url: `${baseUrl}/main.aspx?etn=bulkdeleteoperation&pagetype=entitylist`,   icon: `<svg viewBox="0 0 16 16" fill="none" stroke="#ef4444" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><polyline points="2,4 14,4"/><path d="M5 4V2.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 .5.5V4"/><rect x="3" y="4" width="10" height="10" rx="1"/><line x1="6.5" y1="7" x2="6.5" y2="11"/><line x1="9.5" y1="7" x2="9.5" y2="11"/></svg>` },
+      { title: "Power Apps Admin",        url: adminPowerAppsUrl,                                                     icon: `<svg viewBox="0 0 16 16" fill="none" stroke="#8b5cf6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M8 1.5L2 4v4c0 3.5 2.5 5.8 6 7 3.5-1.2 6-3.5 6-7V4z"/></svg>` },
+      { title: "Known Issues",            url: "https://admin.powerplatform.microsoft.com/support/knownIssues",      icon: `<svg viewBox="0 0 16 16" fill="none" stroke="#f97316" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M8 1.5L1 13.5h14z"/><line x1="8" y1="6.5" x2="8" y2="9.5"/><circle cx="8" cy="11.5" r="0.5" fill="#f97316"/></svg>` },
+      { title: "D365 Diagnostics",        url: `${baseUrl}/tools/diagnostics/diag.aspx`,                            icon: `<svg viewBox="0 0 16 16" fill="none" stroke="#0ea5e9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><polyline points="1,8 4,4 6,10 9,3 11,8 14,6"/></svg>` },
     ];
 
     contentArea.innerHTML = `
       <div class="quick-grid">
         ${links.map((l) => `
           <div class="quick-card" data-url="${l.url}">
-            <div class="quick-icon">🔗</div>
+            <div class="quick-icon">${l.icon}</div>
             <div class="quick-title">${l.title}</div>
           </div>
         `).join("")}
@@ -2308,7 +2456,8 @@ D365Speedup.Handlers = {
       btn.title = isLight ? "Switch to Dark Mode" : "Switch to Light Mode";
     };
 
-    const { lightMode } = await chrome.storage.local.get("lightMode");
+    const stored = await chrome.storage.local.get("lightMode");
+    const lightMode = "lightMode" in stored ? stored.lightMode : true; // default to light on first install
     applyTheme(!!lightMode);
 
     btn.addEventListener("click", async () => {
@@ -2331,9 +2480,9 @@ D365Speedup.Handlers = {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 
       if (D365Speedup.Helpers.isSidebarContext()) {
-        // sidebar → popup: clear sidebar tab, restore popup, disable panel, open popup
+        // sidebar → popup: user explicitly chose popup
+        await chrome.storage.local.set({ preferSidebar: false });
         if (tab?.id) {
-          await chrome.storage.session.remove("sidebarTabId");
           await chrome.action.setPopup({ tabId: tab.id, popup: "speedup.html" });
           await (chrome as any).sidePanel.setOptions({ tabId: tab.id, enabled: false });
         }
@@ -2342,18 +2491,11 @@ D365Speedup.Handlers = {
         } catch (_e) {}
         window.close();
       } else {
-        // popup → sidebar: register this tab, disable panel for ALL other tabs immediately
-        // (proactive disable prevents the sidebar content flashing on tab switch)
+        // popup → sidebar: back to default, remove explicit override
+        await chrome.storage.local.remove("preferSidebar");
         if (tab?.id && tab?.windowId) {
-          await chrome.storage.session.set({ sidebarTabId: tab.id });
           await (chrome as any).sidePanel.setOptions({ tabId: tab.id, path: "speedup.html?mode=sidebar", enabled: true });
           await chrome.action.setPopup({ tabId: tab.id, popup: "" });
-          const allTabs = await chrome.tabs.query({});
-          await Promise.all(
-            allTabs
-              .filter(t => t.id && t.id !== tab.id)
-              .map(t => (chrome as any).sidePanel.setOptions({ tabId: t.id, enabled: false }).catch(() => {}))
-          );
           await (chrome as any).sidePanel.open({ windowId: tab.windowId });
         }
         window.close();
@@ -2666,20 +2808,37 @@ D365Speedup.Core = {
 D365Speedup.Handlers.Onload = async function (): Promise<void> {
   const inSidebar = D365Speedup.Helpers.isSidebarContext();
 
+  // ── D365 tab guard ───────────────────────────────────────────────────────
+  // Check before mounting any UI. If the active tab is not a Dynamics 365
+  // page, show a simple message and stop.
+  try {
+    const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const tabUrl = activeTab?.url || activeTab?.pendingUrl || "";
+    const isD365 = /\.dynamics\.com(\/|$)/i.test(tabUrl);
+
+    if (!isD365) {
+      // Apply saved theme so the screen respects the user's preference
+      const stored = await chrome.storage.local.get("theme");
+      if (stored.theme === "light") document.body.classList.add("light-mode");
+
+      document.body.innerHTML = `
+        <div class="not-d365-screen">
+          <img src="assets/icon48.png" alt="D365 SpeedUp" class="not-d365-logo" />
+          <div class="not-d365-title">Not a Dynamics 365 page</div>
+          <div class="not-d365-sub">Navigate to a Dynamics 365 app and open this panel again.</div>
+          ${!inSidebar ? `<button class="not-d365-close" onclick="window.close()">Close</button>` : ""}
+        </div>`;
+      return;
+    }
+  } catch {
+    // If tab query fails (e.g. extension page), continue normally
+  }
+  // ────────────────────────────────────────────────────────────────────────
+
   if (!inSidebar) {
     document.body.classList.add("popup-mode");
+
   } else {
-    // Restore per-tab popup when sidebar is closed (X button or navigation)
-    chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
-      if (tab?.id) {
-        const tabId = tab.id;
-        window.addEventListener("pagehide", () => {
-          chrome.storage.session.remove("sidebarTabId");
-          chrome.action.setPopup({ tabId, popup: "speedup.html" });
-          (chrome as any).sidePanel.setOptions({ tabId, enabled: false });
-        });
-      }
-    });
 
     // Sidebar: set content-body height directly so CSS specificity fights don't matter
     const applySidebarHeight = () => {
@@ -2739,14 +2898,41 @@ D365Speedup.Handlers.Onload = async function (): Promise<void> {
   flowOverlay?.addEventListener("click", closeFlowViz);
   flowClose?.addEventListener("click", closeFlowViz);
 
-  // Show burger hint briefly if no favorites
+  // Show burger hint once in popup mode only, if no favorites and not previously dismissed
   const favorites: string[] = await D365Speedup.Storage.getFavorites();
-  if (!favorites.length) {
-    const hint = document.getElementById("burgerHint");
-    if (hint) {
-      hint.classList.remove("hidden");
-      setTimeout(() => hint.classList.add("fade-out"), 2500);
-      setTimeout(() => hint.classList.add("hidden"), 3000);
+  if (!favorites.length && !D365Speedup.Helpers.isSidebarContext()) {
+    chrome.storage.local.get("burgerHintDismissed", (result) => {
+      if (result.burgerHintDismissed) return;
+      const hint = document.getElementById("burgerHint");
+      if (hint) {
+        hint.classList.remove("hidden");
+        setTimeout(() => hint.classList.add("fade-out"), 2500);
+        setTimeout(() => {
+          hint.classList.add("hidden");
+          chrome.storage.local.set({ burgerHintDismissed: true });
+        }, 3000);
+      }
+    });
+  }
+
+  // In popup mode (non-default), show hint pointing back to side panel
+  if (!D365Speedup.Helpers.isSidebarContext()) {
+    const panelHint = document.getElementById("panelHint");
+    const panelBtn  = document.getElementById("panelToggleBtn");
+    if (panelHint && panelBtn) {
+      const dismiss = () => {
+        panelHint.classList.add("fade-out");
+        setTimeout(() => panelHint.classList.add("hidden"), 500);
+      };
+      panelHint.addEventListener("click", () => { dismiss(); panelBtn.click(); });
+      panelBtn.addEventListener("click", dismiss, { once: true });
+      requestAnimationFrame(() => {
+        const r = panelBtn.getBoundingClientRect();
+        panelHint.style.left = `${r.left - 4}px`;
+        panelHint.style.top  = `${r.bottom + 10}px`;
+        panelHint.classList.remove("hidden");
+        setTimeout(dismiss, 7000);
+      });
     }
   }
 };

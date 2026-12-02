@@ -123,7 +123,10 @@ export async function run({ logicalName, timeRange }: RunValues = {}): Promise<a
       Operation: opLabel(l.operationtype),
       Mode: modeLabel(l.mode),
       Depth: l.depth ?? "",
-      "Execution Start": l.performanceexecutionstarttime || "",
+      "Execution Start": l.performanceexecutionstarttime
+        ? new Date(l.performanceexecutionstarttime).toLocaleString(undefined, { dateStyle: "short", timeStyle: "medium" })
+        : "",
+      "__sort_Execution Start": l.performanceexecutionstarttime || "",
       "Duration (ms)": l.performanceexecutionduration ?? "",
     }));
 

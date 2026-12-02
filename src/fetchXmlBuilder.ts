@@ -1,14 +1,13 @@
-// ======================================================================
-// FetchXML Builder — Shadow DOM Component
-// Renders a live query builder wired to real Dataverse metadata.
-// Adapted from template/FetchXMLTemplate.html — no inline handlers.
-// ======================================================================
 
 export interface BuilderCallbacks {
   fetchAllEntities: () => Promise<{ name: string; display: string }[]>;
   fetchEntityMeta: (logicalName: string) => Promise<{
     attrs: { n: string; d: string; t: string; targets?: string[]; primary?: boolean }[];
-    rels: { name: string; display: string; fromAttr: string; toEntity: string; toAttr: string }[];
+    rels: {
+      kind: 'N:1' | '1:N' | 'N:N';
+      name: string; display: string; fromAttr: string; toEntity: string; toAttr: string;
+      intersectEntity?: string; intersectFromAttr?: string; intersectToAttr?: string;
+    }[];
     views?: { id: string; name: string; type: string; fx: string }[];
     primaryName?: string;
     primaryId?: string;
@@ -41,12 +40,12 @@ const OPS: Record<string, string[]> = {
     'last-fiscal-period','this-fiscal-period','next-fiscal-period','last-x-fiscal-periods','next-x-fiscal-periods',
   ],
   boolean:         ['eq','not-null','null'],
-  picklist:        ['in','not-in','not-null','null','contains','not-contains','starts-with','not-starts-with','ends-with','not-ends-with'],
-  state:           ['in','not-in','not-null','null','contains','not-contains','starts-with','not-starts-with','ends-with','not-ends-with'],
-  status:          ['in','not-in','not-null','null','contains','not-contains','starts-with','not-starts-with','ends-with','not-ends-with'],
+  picklist:        ['eq','ne','in','not-in','not-null','null','contains','not-contains','starts-with','not-starts-with','ends-with','not-ends-with'],
+  state:           ['eq','ne','in','not-in','not-null','null','contains','not-contains','starts-with','not-starts-with','ends-with','not-ends-with'],
+  status:          ['eq','ne','in','not-in','not-null','null','contains','not-contains','starts-with','not-starts-with','ends-with','not-ends-with'],
   multiselect:     ['eq','ne','not-null','null','contain-values','not-contain-values'],
-  lookup:          ['eq','ne','eq-userid','ne-userid','eq-businessid','not-null','null','contains','not-contains','starts-with','not-starts-with','ends-with','not-ends-with'],
-  customer:        ['eq','ne','not-null','null','contains','not-contains','starts-with','not-starts-with','ends-with','not-ends-with'],
+  lookup:          ['eq','ne','in','not-in','eq-userid','ne-userid','eq-businessid','not-null','null','contains','not-contains','starts-with','not-starts-with','ends-with','not-ends-with'],
+  customer:        ['eq','ne','in','not-in','not-null','null','contains','not-contains','starts-with','not-starts-with','ends-with','not-ends-with'],
   owner:           [
     'eq-userid','ne-userid',
     'eq-useroruserhierarchy','eq-useroruserhierarchyandteams','eq-userteams','eq-useroruserteams',
@@ -142,16 +141,27 @@ const POPOUT_ICON = String.fromCharCode(0x29C9);
 const CSS = `
 :host { display:flex; flex-direction:column; height:100%; font-family:"Segoe UI",Tahoma,Geneva,Verdana,sans-serif; font-size:13px; color:#e0e0e0; background:#111; }
 *{margin:0;padding:0;box-sizing:border-box}
-label{color:#939393;font-size:12px;padding-left:2px;display:block;margin-bottom:2px}
+label{color:#aaa;font-size:13px;padding-left:2px;display:block;margin-bottom:2px}
 #fxb-root{display:flex;flex-direction:column;height:100%;overflow:hidden}
-.tab-header{display:flex;border-bottom:1px solid #222;background:#141414;flex-shrink:0}
-.tab-item{flex:1;text-align:center;padding:6px 8px;cursor:pointer;color:#888;font-weight:500;transition:all .2s;border-bottom:2px solid transparent;font-size:11px;letter-spacing:.01em}
-.tab-item:hover{color:#cfcfcf;background:rgb(121 136 139/.1)}
-.tab-item.active{color:#1abcd7;border-bottom:2px solid rgb(91 134 143/.7)}
-:host-context(body.light-mode) .tab-header{background:#e8eaeb;border-bottom-color:#c8cdd0}
-:host-context(body.light-mode) .tab-item{color:#666}
-:host-context(body.light-mode) .tab-item:hover{color:#2d4a52;background:rgb(91 134 143/.1)}
-:host-context(body.light-mode) .tab-item.active{color:#2d4a52;background:rgb(217 222 223/.15);border-bottom-color:rgb(91 134 143/.8)}
+.tab-header{display:flex;justify-content:space-between;align-items:center;padding:5px 10px;border-bottom:1px solid #222;background:#141414;flex-shrink:0;gap:0}
+.tab-seg{display:flex;border:1px solid #2a2a2a;overflow:hidden}
+.tab-item{padding:3px 18px;cursor:pointer;color:#777;font-weight:600;transition:all .15s;font-size:12px;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;border-right:1px solid #2a2a2a}
+.tab-item:last-child{border-right:none}
+.tab-item:hover{color:#cfcfcf;background:#1e1e1e}
+.tab-item.active{color:#1abcd7;background:#0d2226}
+:host-context(body.light-mode) .tab-header{background:#eef0f2;border-bottom-color:#dde0e3}
+:host-context(body.light-mode) .tab-seg{border-color:#c8cdd0}
+:host-context(body.light-mode) .tab-item{color:#888;border-right-color:#c8cdd0}
+:host-context(body.light-mode) .tab-item:hover{color:#2d4a52;background:#e4e8ea}
+:host-context(body.light-mode) .tab-item.active{color:#006d82;background:#d5eef4}
+.raw-mode-label{display:flex;align-items:center;gap:5px;cursor:pointer;color:#999;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;user-select:none}
+.raw-mode-label input[type=checkbox]{accent-color:#00b4d8;cursor:pointer;width:12px;height:12px;flex-shrink:0}
+.raw-mode-info{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:50%;border:1px solid #555;color:#888;font-size:10px;font-weight:700;font-style:normal;flex-shrink:0;position:relative;cursor:default;letter-spacing:0;text-transform:none}
+.raw-mode-info::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:0;background:#252525;border:1px solid #333;color:#ccc;font-size:11px;font-weight:400;letter-spacing:0;text-transform:none;padding:6px 8px;width:200px;white-space:normal;line-height:1.4;pointer-events:none;opacity:0;transition:opacity .15s;z-index:9999}
+.raw-mode-info:hover::after{opacity:1}
+:host-context(body.light-mode) .raw-mode-label{color:#888}
+:host-context(body.light-mode) .raw-mode-info{border-color:#bbb;color:#999}
+:host-context(body.light-mode) .raw-mode-info::after{background:#fff;border-color:#ccc;color:#444}
 #panes{flex:1;overflow:hidden;display:flex;flex-direction:column}
 .tab-content{display:none!important;opacity:0}
 .tab-content.active{display:flex!important;flex-direction:column;opacity:1;flex:1;overflow:hidden}
@@ -162,63 +172,71 @@ label{color:#939393;font-size:12px;padding-left:2px;display:block;margin-bottom:
 .section-header{display:flex;align-items:center;gap:8px;padding:7px 10px;cursor:pointer;background:#181818;border-bottom:1px solid #2a2a2a;transition:background .15s;user-select:none}
 .section-header:hover{background:#1e1e1e}
 .section-header.locked{cursor:default;pointer-events:none}
-.step-badge{width:18px;height:18px;background:#00b4d8;color:#000;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.step-badge{width:22px;height:22px;background:#00b4d8;color:#000;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;border-radius:5px;letter-spacing:0}
 .locked .step-badge{background:#2a2a2a;color:#555}
-.section-title{font-size:12.5px;font-weight:600;flex:1;color:#e0e0e0}
-.locked .section-title{color:#444}
-.section-meta{font-size:11px;color:#00b4d8;font-family:Consolas,monospace;font-weight:600}
-.locked .section-meta{color:#333}
-.section-chev{font-size:10px;color:#444;transition:transform .15s}
+.section-title{font-size:13px;font-weight:600;flex:1;color:#e0e0e0}
+.locked .section-title{color:#777}
+.section-meta{font-size:13px;color:#00b4d8;font-family:Consolas,monospace;font-weight:600}
+.locked .section-meta{color:#666}
+.section-chev{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:5px;background:rgba(0,180,216,.1);color:#00b4d8;flex-shrink:0;transition:transform .2s ease,background .15s}
+.section-header:hover .section-chev{background:rgba(0,180,216,.2)}
+.locked .section-chev{background:rgba(255,255,255,.04);color:#666}
 .section-header.open .section-chev{transform:rotate(180deg)}
 .section-body{display:none;padding:10px}
 .section-header.open+.section-body{display:block}
 .input-group{margin-bottom:8px}
-.input-text,.input-select{width:100%;border:1px solid #353232;background:#181818;color:#e4e6eb;padding:6px 8px;font-size:13px;font-family:inherit;outline:none;transition:border .2s;margin-top:3px}
+.input-text,.input-select{width:100%;border:1px solid #353232;background:#181818;color:#e4e6eb;height:28px;padding:0 8px;font-size:13px;font-family:inherit;outline:none;transition:border .2s;margin-top:3px;border-radius:0}
 .input-text:focus,.input-select:focus{border-color:#434343}
-.dd-trigger{width:100%;background:#181818;border:1px solid #353232;color:#e4e6eb;padding:6px 8px;font-size:13px;font-family:inherit;display:flex;align-items:center;gap:6px;cursor:pointer;text-align:left;outline:none;transition:border .15s;margin-top:3px}
+.dd-trigger{width:100%;background:#181818;border:1px solid #353232;color:#e4e6eb;height:28px;padding:0 8px;font-size:13px;font-family:inherit;display:flex;align-items:center;gap:6px;cursor:pointer;text-align:left;outline:none;border-radius:0;transition:border .15s;margin-top:3px}
 .dd-trigger:hover{border-color:#434343}
 .dd-trigger.open{border-color:#00b4d8}
 .dd-trigger-lbl{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dd-trigger-lbl.ph{color:#555}
-.dd-arrow{font-size:9px;color:#555;flex-shrink:0;transition:transform .15s}
+.dd-trigger-lbl.ph{color:#777}
+.dd-arrow{font-size:13px;color:#777;flex-shrink:0;transition:transform .15s}
 .dd-trigger.open .dd-arrow{transform:rotate(180deg)}
 .dd-popup{position:absolute;left:0;right:0;background:#252525;border:1px solid #2a2a2a;z-index:9999;display:none;box-shadow:0 6px 24px rgba(0,0,0,.8)}
 .dd-popup.open{display:block}
 .dd-below{top:calc(100% + 1px)}
 .dd-top{bottom:calc(100% + 1px)}
 .dd-search{display:flex;align-items:center;gap:6px;padding:6px 8px;background:#1e1e1e;border-bottom:1px solid #2a2a2a}
-.dd-search svg{flex-shrink:0;color:#555}
-.dd-search input{flex:1;border:none;outline:none;background:transparent;color:#e0e0e0;font-size:12px;font-family:inherit}
-.dd-search input::placeholder{color:#555}
+.dd-search svg{flex-shrink:0;color:#777}
+.dd-search input{flex:1;border:none;outline:none;background:transparent;color:#e0e0e0;font-size:13px;font-family:inherit}
+.dd-search input::placeholder{color:#777}
 .dd-close{flex-shrink:0;width:24px;height:24px;border:1px solid rgba(0,180,216,.22);background:rgba(0,180,216,.08);color:#00b4d8;cursor:pointer;font-size:16px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;padding:0;border-radius:3px;transition:color .15s,background .15s,border-color .15s,transform .15s}
 .dd-close:hover{color:#fff;background:#00b4d8;border-color:#00b4d8;transform:scale(1.03)}
 .dd-toolbar{display:flex;align-items:center;gap:5px;padding:4px 8px;background:#1a1a1a;border-bottom:1px solid #2a2a2a}
-.dd-tbar-btn{font-size:11px;font-weight:600;font-family:inherit;padding:2px 8px;cursor:pointer;border:1px solid #333;background:#202020;color:#888;transition:all .15s}
+.dd-tbar-btn{font-size:13px;font-weight:600;font-family:inherit;padding:2px 8px;cursor:pointer;border:1px solid #333;background:#202020;color:#888;transition:all .15s}
 .dd-tbar-btn:hover{background:#2a2a2a;color:#00b4d8;border-color:#00b4d8}
-.dd-tbar-count{font-size:11px;color:#555;margin-left:auto;font-family:Consolas,monospace}
+.dd-tbar-count{font-size:13px;color:#888;margin-left:auto;font-family:Consolas,monospace}
+.dd-tbar-close{color:#888}
+.dd-tbar-close:hover{background:#2a1a1a!important;color:#e05c5c!important;border-color:#e05c5c!important}
 .dd-list{max-height:220px;overflow-y:auto;background:#252525;scrollbar-width:thin;scrollbar-color:#333 #1a1a1a}
 .dd-list::-webkit-scrollbar{width:6px}
 .dd-list::-webkit-scrollbar-thumb{background:#333}
-.dd-item{padding:7px 10px;cursor:pointer;color:#ddd;font-size:13px;border-bottom:1px solid #1e1e1e;display:flex;align-items:center;gap:8px;transition:background .1s,color .1s}
+.dd-item{padding:4px 8px;cursor:pointer;color:#ddd;font-size:12px;border-bottom:1px solid #1e1e1e;display:flex;align-items:center;gap:6px;transition:background .1s,color .1s}
 .dd-item:hover{background:#2b2b2b;color:#00b4d8}
 .dd-item.sel{background:#0d2226;color:#00b4d8}
 .dd-item:last-child{border-bottom:none}
-.ent-icon{width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0;background:#1e2d3a;color:#00b4d8}
+.ent-icon{width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0;background:#1e2d3a;color:#00b4d8}
 .ent-names{flex:1;min-width:0}
-.ent-display{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#dfe1e1}
-.ent-logical{font-size:10.5px;color:#555;font-family:Consolas,monospace}
-.view-badge{font-size:9px;font-weight:700;padding:1px 5px;text-transform:uppercase;letter-spacing:.4px;flex-shrink:0}
+.ent-display{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#dfe1e1}
+.ent-logical{font-size:13px;color:#888;font-family:Consolas,monospace}
+.view-badge{font-size:13px;font-weight:700;padding:1px 5px;text-transform:uppercase;letter-spacing:.4px;flex-shrink:0}
 .vb-s{background:rgba(0,180,216,.12);color:#00b4d8;border:1px solid rgba(0,180,216,.2)}
 .vb-p{background:rgba(255,204,0,.1);color:#ffcc00;border:1px solid rgba(255,204,0,.2)}
-.col-item{display:flex;align-items:center;gap:8px;padding:6px 10px;cursor:pointer;border-bottom:1px solid #1e1e1e;color:#ddd;transition:background .1s;user-select:none}
+.rb-n1{background:rgba(0,180,216,.12);color:#00b4d8;border:1px solid rgba(0,180,216,.25)}
+.rb-1n{background:rgba(212,137,58,.12);color:#d4893a;border:1px solid rgba(212,137,58,.25)}
+.rb-nn{background:rgba(167,139,250,.12);color:#a78bfa;border:1px solid rgba(167,139,250,.25)}
+.rel-group-hdr{padding:4px 10px;font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#777;background:#111;border-bottom:1px solid #1e1e1e;user-select:none}
+.col-item{display:flex;align-items:center;gap:6px;padding:5px 8px;cursor:pointer;border-bottom:1px solid #1e1e1e;color:#ddd;transition:background .1s;user-select:none}
 .col-item:hover{background:#2b2b2b;color:#e0e0e0}
 .col-item.chk{background:#0d2226}
 .col-item:last-child{border-bottom:none}
 .col-item input[type=checkbox]{accent-color:#00b4d8;cursor:pointer;flex-shrink:0;width:13px;height:13px;pointer-events:none}
-.col-names{flex:1;min-width:0}
-.col-disp{font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.col-logical{font-size:10.5px;color:#555;font-family:Consolas,monospace}
-.type-badge{font-size:9px;font-weight:700;padding:2px 5px;flex-shrink:0;text-transform:uppercase;letter-spacing:.3px}
+.col-names{flex:1;min-width:0;display:flex;align-items:center;gap:6px}
+.col-disp{flex:1;min-width:0;font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.col-logical{flex-shrink:1;min-width:0;font-size:11px;color:#888;font-family:Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.type-badge{font-size:10px;font-weight:700;padding:1px 4px;flex-shrink:0;text-transform:uppercase;letter-spacing:.3px}
 .tb-string,.tb-memo{background:rgba(0,160,80,.12);color:#3ecf8e;border:1px solid rgba(0,160,80,.18)}
 .tb-integer,.tb-bigint,.tb-decimal,.tb-double,.tb-money{background:rgba(190,120,0,.12);color:#d4893a;border:1px solid rgba(190,120,0,.18)}
 .tb-datetime{background:rgba(110,70,210,.12);color:#a78bfa;border:1px solid rgba(110,70,210,.18)}
@@ -230,51 +248,52 @@ label{color:#939393;font-size:12px;padding-left:2px;display:block;margin-bottom:
 .col-chips{min-height:32px;padding:4px;background:#181818;border:1px solid #353232;margin-top:3px;display:flex;flex-wrap:wrap;gap:3px;cursor:pointer;transition:border .15s;align-items:flex-start}
 .col-chips:hover{border-color:#434343}
 .col-chips.focused{border-color:#00b4d8}
-.chip{display:inline-flex;align-items:center;gap:3px;background:#0d2226;color:#00b4d8;border:1px solid rgba(0,180,216,.22);font-size:10.5px;padding:2px 5px;font-family:Consolas,monospace;max-width:120px}
+.chip{display:inline-flex;align-items:center;gap:3px;background:#0d2226;color:#00b4d8;border:1px solid rgba(0,180,216,.22);font-size:13px;padding:2px 5px;font-family:Consolas,monospace;max-width:120px}
 .chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip-x{cursor:pointer;color:#224d5a;font-size:13px;line-height:1;flex-shrink:0;transition:color .15s}
 .chip-x:hover{color:#ff5555}
-.chip-ph{font-size:12px;color:#444;padding:3px 2px;align-self:center}
-.chip-more{font-size:11px;color:#555;padding:3px 4px;align-self:center;cursor:pointer}
+.chip-ph{font-size:13px;color:#777;padding:3px 2px;align-self:center}
+.chip-more{font-size:13px;color:#777;padding:3px 4px;align-self:center;cursor:pointer}
 .chip-more:hover{color:#00b4d8}
-.filter-group{border:1px solid #2a2a2a;margin-bottom:5px}
-.fg-bar{display:flex;align-items:center;gap:6px;padding:5px 8px;background:#181818;border-bottom:1px solid #2a2a2a}
+.filter-group{border:1px solid #2a2a2a;margin-bottom:6px}
+.fg-bar{display:flex;align-items:center;gap:8px;padding:7px 10px;background:#181818;border-bottom:1px solid #2a2a2a}
 .logic-tog{display:flex;border:1px solid #2a2a2a;overflow:hidden}
-.lg-b{padding:2px 9px;font-size:10.5px;font-weight:700;background:#181818;color:#555;border:none;cursor:pointer;font-family:inherit;transition:all .15s;letter-spacing:.3px}
+.lg-b{padding:4px 13px;font-size:12px;font-weight:700;background:#181818;color:#888;border:none;cursor:pointer;font-family:inherit;transition:all .15s;letter-spacing:.5px;text-transform:uppercase}
+.lg-b:hover{color:#ccc;background:#222}
 .lg-b.on{background:#00b4d8;color:#000}
-.fg-lbl{font-size:10.5px;color:#555;flex:1}
-.fg-btns{display:flex;gap:3px}
-.cond-row{display:flex;align-items:center;gap:4px;padding:5px 8px;border-bottom:1px solid #1a1a1a}
+.fg-lbl{font-size:12px;color:#777;flex:1;font-weight:600;letter-spacing:.4px;text-transform:uppercase}
+.fg-btns{display:flex;gap:4px}
+.cond-row{display:flex;align-items:center;gap:5px;padding:7px 10px;border-bottom:1px solid #1a1a1a}
 .cond-row:last-child{border-bottom:none}
-.cr-s{background:#181818;border:1px solid #2a2a2a;color:#e4e6eb;font-size:11.5px;font-family:inherit;padding:4px 20px 4px 6px;outline:none;min-width:0;cursor:pointer;appearance:none;flex:1;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%23555'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 5px center;transition:border .12s;scrollbar-width:thin;scrollbar-color:#333 #181818}
+.cr-s{background:#181818;border:1px solid #2a2a2a;color:#e4e6eb;font-size:13px;font-family:inherit;height:30px;padding:0 22px 0 8px;outline:none;min-width:0;cursor:pointer;appearance:none;flex:1;border-radius:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%23555'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 7px center;transition:border .12s;scrollbar-width:thin;scrollbar-color:#333 #181818}
 .cr-s:focus{border-color:#00b4d8}
 .cr-s::-webkit-scrollbar{width:6px}
 .cr-s::-webkit-scrollbar-track{background:#181818}
 .cr-s::-webkit-scrollbar-thumb{background:#333;border-radius:3px}
 .cr-s::-webkit-scrollbar-thumb:hover{background:#555}
-.cr-v{background:#181818;border:1px solid #2a2a2a;color:#e4e6eb;font-size:11.5px;font-family:inherit;padding:4px 6px;outline:none;min-width:0;flex:1;transition:border .12s}
+.cr-v{background:#181818;border:1px solid #2a2a2a;color:#e4e6eb;font-size:13px;font-family:inherit;height:30px;padding:0 8px;outline:none;min-width:0;flex:1;border-radius:0;transition:border .12s}
 .cr-v:focus{border-color:#00b4d8}
-.cr-noval{flex:1;font-size:10px;color:#444;font-style:italic;padding:4px 6px}
+.cr-noval{flex:1;font-size:13px;color:#777;font-style:italic;padding:6px 8px}
 .fp-wrap{position:relative;flex:1.2;min-width:0}
-.fp-trigger{display:flex;align-items:center;gap:6px;padding:0 6px;height:26px;background:#181818;border:1px solid #2a2a2a;cursor:pointer;font-size:11.5px;color:#c8d6e8;user-select:none;transition:border .12s;overflow:hidden}
+.fp-trigger{display:flex;align-items:center;gap:6px;padding:0 8px;height:30px;background:#181818;border:1px solid #2a2a2a;cursor:pointer;font-size:13px;color:#c8d6e8;user-select:none;transition:border .12s;overflow:hidden;border-radius:0}
 .fp-trigger:hover{border-color:#00b4d8}
 .fp-trigger-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fp-trigger-badge{flex-shrink:0;font-size:9px;font-weight:700;border:1px solid;padding:0 4px;line-height:14px;font-family:Consolas,monospace}
-.fp-trigger-arr{flex-shrink:0;opacity:0.35;font-size:8px}
+.fp-trigger-badge{flex-shrink:0;font-size:11px;font-weight:700;border:1px solid;padding:1px 5px;border-radius:0;font-family:Consolas,monospace;opacity:.9}
+.fp-trigger-arr{flex-shrink:0;opacity:0.4;font-size:12px}
 .fp-drop{position:absolute;left:0;right:0;top:calc(100% + 2px);z-index:9999;background:#1a1a1a;border:1px solid #2a2a2a;box-shadow:0 6px 20px rgba(0,0,0,.7);display:none;flex-direction:column}
 .fp-drop.open{display:flex}
-.fp-search{background:#141414;border:none;border-bottom:1px solid #2a2a2a;color:#e4e6eb;font-size:11.5px;font-family:inherit;padding:6px 8px;outline:none;width:100%;box-sizing:border-box}
+.fp-search{background:#141414;border:none;border-bottom:1px solid #2a2a2a;color:#e4e6eb;font-size:13px;font-family:inherit;padding:6px 8px;outline:none;width:100%;box-sizing:border-box}
 .fp-list{max-height:230px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#333 #1a1a1a}
-.fp-item{display:flex;align-items:center;gap:6px;padding:5px 8px;cursor:pointer;font-size:11.5px;color:#c8d6e8;border-bottom:1px solid #1e1e1e;transition:background .1s}
+.fp-item{display:flex;align-items:center;gap:6px;padding:5px 8px;cursor:pointer;font-size:13px;color:#c8d6e8;border-bottom:1px solid #1e1e1e;transition:background .1s}
 .fp-item:last-child{border-bottom:none}
 .fp-item:hover{background:#0d2d35;color:#e4e6eb}
 .fp-item.sel{background:rgba(0,180,216,0.07);color:#c8d6e8}
-.fp-item-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fp-item-logical{flex-shrink:0;font-size:10px;color:#3a3a3a;font-family:Consolas,monospace;white-space:nowrap}
-.fp-item:hover .fp-item-logical{color:#555}
-.fp-item-badge{flex-shrink:0;font-size:9px;font-weight:700;border:1px solid transparent;padding:0 3px;line-height:13px;font-family:Consolas,monospace}
-.fp-item-ph{color:#555;font-style:italic}
-.fp-empty{padding:10px;font-size:11px;color:#555;font-style:italic;text-align:center}
+.fp-item-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.fp-item-logical{flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:#888;font-family:Consolas,monospace}
+.fp-item:hover .fp-item-logical{color:#aaa}
+.fp-item-badge{flex-shrink:0;font-size:11px;font-weight:700;border:1px solid transparent;padding:0 3px;line-height:14px;font-family:Consolas,monospace;border-radius:3px}
+.fp-item-ph{color:#888;font-style:italic}
+.fp-empty{padding:10px;font-size:13px;color:#888;font-style:italic;text-align:center}
 .lk-card{border:1px solid #2a2a2a;margin-bottom:5px}
 .lk-depth-0{border-left:2px solid #00b4d8}
 .lk-depth-1{border-left:2px solid #d4893a}
@@ -286,113 +305,114 @@ label{color:#939393;font-size:12px;padding-left:2px;display:block;margin-bottom:
 .lk-depth-0 .lk-badge{background:rgba(0,180,216,.12);color:#00b4d8;border:1px solid rgba(0,180,216,.2)}
 .lk-depth-1 .lk-badge{background:rgba(190,120,0,.12);color:#d4893a;border:1px solid rgba(190,120,0,.2)}
 .lk-depth-2 .lk-badge{background:rgba(110,70,210,.12);color:#a78bfa;border:1px solid rgba(110,70,210,.2)}
-.lk-badge{font-size:9px;font-weight:700;padding:2px 6px;text-transform:uppercase;flex-shrink:0}
-.lk-name{font-size:12.5px;font-weight:600;flex:1;color:#dfe1e1}
-.lk-path{font-size:10px;color:#444;font-family:Consolas,monospace;margin-right:4px}
-.lk-alias-disp{font-size:10.5px;color:#555;font-family:Consolas,monospace}
+.lk-badge{font-size:13px;font-weight:700;padding:2px 6px;text-transform:uppercase;flex-shrink:0}
+.lk-name{font-size:13px;font-weight:600;flex:1;color:#dfe1e1}
+.lk-path{font-size:13px;color:#777;font-family:Consolas,monospace;margin-right:4px}
+.lk-alias-disp{font-size:13px;color:#888;font-family:Consolas,monospace}
 .lk-body{padding:8px;display:none;background:#161616}
 .lk-card.open>.lk-body{display:block}
 .lk-row{display:flex;align-items:center;gap:8px;margin-bottom:7px}
-.lk-row>label{font-size:11px;color:#666;white-space:nowrap;min-width:30px;margin:0;padding:0}
-.jp-grp{display:flex}
-.jp{padding:3px 9px;font-size:10.5px;font-weight:700;border:1px solid #2a2a2a;cursor:pointer;background:#181818;color:#555;font-family:inherit;transition:all .15s}
-.jp.on{background:#00b4d8;color:#000;border-color:#00b4d8}
-.alias-inp{background:#181818;border:1px solid #2a2a2a;color:#e4e6eb;font-size:11.5px;font-family:Consolas,monospace;padding:3px 6px;outline:none;width:80px;transition:border .12s}
+.lk-row>label{font-size:13px;color:#888;white-space:nowrap;min-width:30px;margin:0;padding:0}
+.jt-sel{background:#181818;border:1px solid #2a2a2a;color:#e4e6eb;font-size:13px;font-family:inherit;height:30px;padding:0 8px;outline:none;cursor:pointer;border-radius:0;transition:border .12s;min-width:160px}
+.jt-sel:focus{border-color:#00b4d8}
+.jp-notice{font-size:11px;color:#888;font-style:italic;margin-top:3px;padding:2px 6px;background:rgba(0,180,216,.06);border-left:2px solid rgba(0,180,216,.3)}
+.alias-inp{background:#181818;border:1px solid #2a2a2a;color:#e4e6eb;font-size:13px;font-family:Consolas,monospace;height:30px;padding:0 8px;outline:none;width:80px;border-radius:0;transition:border .12s}
 .alias-inp:focus{border-color:#00b4d8}
-.lk-sec-lbl{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.6px;color:#555;margin-bottom:4px;margin-top:8px}
+.lk-sec-lbl{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.6px;color:#888;margin-bottom:4px;margin-top:8px}
 .lk-sec-lbl:first-child{margin-top:0}
 .nested-lk-list{margin-top:6px;padding-left:10px;border-left:1px dashed #2a2a2a}
 .sort-row{display:flex;align-items:center;gap:6px;padding:5px 8px;background:#181818;border:1px solid #2a2a2a;margin-bottom:4px}
-.sort-attr{font-size:11.5px;font-family:Consolas,monospace;flex:1;color:#00b4d8}
-.sort-alias-lbl{font-size:10px;color:#555;font-family:Consolas,monospace}
+.sort-attr{font-size:13px;font-family:Consolas,monospace;flex:1;color:#00b4d8}
+.sort-alias-lbl{font-size:13px;color:#888;font-family:Consolas,monospace}
 .sd-grp{display:flex} 
-.sd{padding:2px 8px;font-size:10.5px;font-weight:600;border:1px solid #2a2a2a;cursor:pointer;font-family:inherit;background:#181818;color:#555;transition:all .15s}
+.sd{padding:2px 8px;font-size:13px;font-weight:600;border:1px solid #2a2a2a;cursor:pointer;font-family:inherit;background:#181818;color:#888;transition:all .15s}
 .sd.on{background:rgba(0,180,216,.12);color:#00b4d8;border-color:#00b4d8}
 .sd.on.d{background:rgba(190,120,0,.1);color:#d4893a;border-color:rgba(190,120,0,.4)}
-.ib{padding:3px 7px;font-size:11px;cursor:pointer;background:none;border:none;color:#555;transition:all .15s;font-family:inherit}
-.ib:hover{background:#2a2a2a;color:#e0e0e0}
-.ib.del:hover{background:rgba(200,50,50,.12);color:#ff5555}
-.add-btn{width:100%;background:transparent;border:1px dashed #2a2a2a;color:#555;font-size:12px;font-weight:600;font-family:inherit;padding:6px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;transition:all .15s;margin-top:4px}
-.add-btn:hover{border-color:#00b4d8;color:#00b4d8;background:rgba(0,180,216,.04)}
-.add-btn.sm{padding:4px;font-size:11px;margin-top:3px}
+.ib{padding:4px 9px;font-size:13px;cursor:pointer;background:none;border:1px solid transparent;border-radius:0;color:#888;transition:all .15s;font-family:inherit;line-height:1}
+.ib:hover{background:#2a2a2a;color:#e0e0e0;border-color:#333}
+.ib.del{color:#888}
+.ib.del:hover{background:rgba(200,50,50,.14);color:#ff5555;border-color:rgba(200,50,50,.3)}
+.add-btn{width:100%;background:transparent;border:1px dashed #2a2a2a;border-radius:0;color:#888;font-size:13px;font-weight:600;font-family:inherit;padding:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;transition:all .15s;margin-top:5px}
+.add-btn:hover{border-color:#00b4d8;color:#00b4d8;background:rgba(0,180,216,.05)}
+.add-btn.sm{padding:5px;font-size:13px;margin-top:3px}
 .opt-row{display:flex;align-items:center;gap:10px;margin-bottom:7px}
-.opt-lbl{font-size:12px;color:#939393;flex:1}
+.opt-lbl{font-size:13px;color:#aaa;flex:1}
 .tog{width:32px;height:17px;background:#2a2a2a;position:relative;cursor:pointer;transition:background .15s;flex-shrink:0}
 .tog.on{background:#00b4d8}
 .tog::after{content:'';position:absolute;top:2.5px;left:2.5px;width:12px;height:12px;background:#fff;transition:transform .15s}
 .tog.on::after{transform:translateX(15px)}
-.num-in{width:65px;background:#181818;border:1px solid #353232;color:#e4e6eb;padding:4px 6px;font-size:12px;font-family:inherit;outline:none;transition:border .15s}
+.num-in{width:65px;background:#181818;border:1px solid #353232;color:#e4e6eb;height:26px;padding:0 6px;font-size:13px;font-family:inherit;outline:none;border-radius:0;transition:border .15s}
 .num-in:focus{border-color:#434343}
-.xml-label{display:flex;align-items:center;padding:5px 10px;background:#181818;border-bottom:1px solid #2a2a2a;font-size:11.5px;color:#555;flex-shrink:0;gap:6px}
+.xml-label{display:flex;align-items:center;padding:5px 10px;background:#181818;border-bottom:1px solid #2a2a2a;font-size:13px;color:#888;flex-shrink:0;gap:6px}
 .xml-editor-wrap{flex:1;position:relative;background:#181818;overflow:hidden;display:flex;flex-direction:column;min-height:120px}
-#xml-highlight{position:absolute;top:0;left:0;right:0;bottom:0;padding:10px;margin:0;font-family:Consolas,'Fira Code',monospace;font-size:12.5px;line-height:1.7;white-space:pre-wrap;overflow:hidden;pointer-events:none;word-break:break-all;color:transparent}
-#xml-editor{position:absolute;top:0;left:0;right:0;bottom:0;width:100%;height:100%;padding:10px;margin:0;font-family:Consolas,'Fira Code',monospace;font-size:12.5px;line-height:1.7;white-space:pre-wrap;background:transparent;border:none;color:transparent;caret-color:#e4e6eb;outline:none;resize:none;overflow:auto;z-index:1;word-break:break-all;scrollbar-width:thin;scrollbar-color:#333 #181818}
+#xml-highlight{position:absolute;top:0;left:0;right:0;bottom:0;padding:10px;margin:0;font-family:Consolas,'Fira Code',monospace;font-size:13px;line-height:1.7;white-space:pre-wrap;overflow:hidden;pointer-events:none;word-break:break-all;color:transparent}
+#xml-editor{position:absolute;top:0;left:0;right:0;bottom:0;width:100%;height:100%;padding:10px;margin:0;font-family:Consolas,'Fira Code',monospace;font-size:13px;line-height:1.7;white-space:pre-wrap;background:transparent;border:none;color:transparent;caret-color:#e4e6eb;outline:none;resize:none;overflow:auto;z-index:1;word-break:break-all;scrollbar-width:thin;scrollbar-color:#333 #181818}
 .xt-tag{color:#7dd3fc}
 .xt-attr{color:#93c5fd}
 .xt-val{color:#86efac}
 .xt-comment{color:#4b5563;font-style:italic}
-#val-msg{font-size:11.5px;padding:5px 10px;display:flex;align-items:center;gap:6px;font-weight:500;flex-shrink:0}
+#val-msg{font-size:13px;padding:5px 10px;display:flex;align-items:center;gap:6px;font-weight:500;flex-shrink:0}
 #val-msg.ok{background:#091a0e;color:#3ecf8e;border-top:1px solid rgba(62,207,142,.15)}
 #val-msg.warn{background:#1c1408;color:#d4893a;border-top:1px solid rgba(190,120,0,.2)}
-.hint{text-align:center;padding:14px;color:#444;font-size:12px;font-style:italic}
-.load-spinner{text-align:center;padding:14px;color:#555;font-size:11px}
-.btn-secondary{border-radius: 3px;background:#2a2a2a;color:#d1d1d1;border:1px solid #333;padding:3px 10px;cursor:pointer;font-family:inherit;font-size:11px;font-weight:600;transition:background .2s}
+.hint{text-align:center;padding:14px;color:#777;font-size:13px;font-style:italic}
+.load-spinner{text-align:center;padding:14px;color:#777;font-size:13px}
+.btn-secondary{border-radius:0;background:#2a2a2a;color:#d1d1d1;border:1px solid #333;padding:3px 10px;cursor:pointer;font-family:inherit;font-size:13px;font-weight:600;transition:background .2s}
 .btn-secondary:hover{background:#333;color:#e0e0e0}
 .lk-srch{position:relative;flex:1;min-width:0;display:flex;align-items:center}
 .lk-ctrl-row{display:flex;align-items:center;flex:1;min-width:0}
-.lk-trigger{display:flex;align-items:center;gap:6px;padding:0 8px;height:26px;flex:1;background:#181818;border:1px solid #2a2a2a;cursor:pointer;font-size:11.5px;color:#c8d6e8;user-select:none;transition:border .12s;overflow:hidden;min-width:0}
+.lk-trigger{display:flex;align-items:center;gap:6px;padding:0 8px;height:26px;flex:1;background:#181818;border:1px solid #2a2a2a;cursor:pointer;font-size:13px;color:#c8d6e8;user-select:none;transition:border .12s;overflow:hidden;min-width:0}
 .lk-trigger:hover{border-color:#00b4d8}
 .lk-trigger-lbl{overflow:hidden;text-overflow:ellipsis;flex:1;white-space:nowrap}
-.lk-trigger-badge{flex-shrink:0;background:#00b4d8;color:#000;font-size:10px;font-weight:700;border-radius:10px;padding:0 5px;line-height:16px}
+.lk-trigger-badge{flex-shrink:0;background:#00b4d8;color:#000;font-size:13px;font-weight:700;border-radius:10px;padding:0 5px;line-height:16px}
 .lk-search-btn{flex-shrink:0;width:26px;height:26px;background:#181818;border:1px solid #2a2a2a;border-left:0;color:#666;cursor:pointer;display:flex;align-items:self-end;justify-content:center;font-size:20px;padding:0;transition:all .15s;font-family:inherit;overflow:hidden}
 .lk-search-btn:hover{border-color:#00b4d8;color:#00b4d8;background:#0d2d35;border-left:1px solid #00b4d8}
 .lk-search-btn.active{border-color:#00b4d8;color:#00b4d8;background:rgba(0,180,216,.1);border-left:1px solid #00b4d8}
 .lk-sel-drop{position:absolute;left:0;right:0;top:calc(100% + 3px);z-index:9999;background:#1a1a1a;border:1px solid #2a2a2a;box-shadow:0 6px 20px rgba(0,0,0,.7);display:none;overflow-y:auto;max-height:220px;scrollbar-width:thin;scrollbar-color:#333 #1a1a1a}
 .lk-sel-drop.open{display:block}
-.lk-sel-item{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid #1e1e1e;font-size:11.5px;color:#c8d6e8}
+.lk-sel-item{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid #1e1e1e;font-size:13px;color:#c8d6e8}
 .lk-sel-item:last-child{border-bottom:none}
 .lk-sel-item-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lk-sel-rm{flex-shrink:0;background:none;border:none;color:#555;cursor:pointer;font-size:10px;padding:2px 5px;font-family:inherit;line-height:1;transition:color .1s}
+.lk-sel-rm{flex-shrink:0;background:none;border:none;color:#555;cursor:pointer;font-size:13px;padding:2px 5px;font-family:inherit;line-height:1;transition:color .1s}
 .lk-sel-rm:hover{color:#ff5555;background:rgba(200,50,50,.1)}
 .lk-drop{position:absolute;left:0;right:0;top:calc(100% + 3px);z-index:9999;background:#1a1a1a;border:1px solid #2a2a2a;box-shadow:0 6px 20px rgba(0,0,0,.7);display:none;overflow:hidden}
 .lk-drop.open{display:flex;flex-direction:column}
 .lk-drop-field-row{display:flex;align-items:center;gap:6px;padding:5px 8px;border-bottom:1px solid #242424;background:#141414}
-.lk-drop-field-lbl{font-size:10px;color:#555;white-space:nowrap;flex-shrink:0}
-.lk-drop-field-sel{flex:1;background:#181818;border:1px solid #2a2a2a;color:#c8d6e8;font-size:10.5px;font-family:inherit;padding:2px 4px;outline:none;cursor:pointer;min-width:0}
+.lk-drop-field-lbl{font-size:13px;color:#555;white-space:nowrap;flex-shrink:0}
+.lk-drop-field-sel{flex:1;background:#181818;border:1px solid #2a2a2a;color:#c8d6e8;font-size:13px;font-family:inherit;height:26px;padding:0 4px;outline:none;cursor:pointer;border-radius:0;min-width:0}
 .lk-drop-field-sel:focus{border-color:#00b4d8}
 .lk-drop-search{display:flex;align-items:center;gap:6px;padding:7px 8px;border-bottom:1px solid #242424}
-.lk-srch-inp{flex:1;background:none;border:none;outline:none;color:#e4e6eb;font-size:11.5px;font-family:inherit;padding:0}
+.lk-srch-inp{flex:1;background:none;border:none;outline:none;color:#e4e6eb;font-size:13px;font-family:inherit;padding:0}
 .lk-drop-close{flex-shrink:0;width:24px;height:24px;border:1px solid rgba(0,180,216,.22);background:rgba(0,180,216,.08);color:#00b4d8;cursor:pointer;font-size:16px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;padding:0;border-radius:3px;transition:color .15s,background .15s,border-color .15s,transform .15s}
 .lk-drop-close:hover{color:#fff;background:#00b4d8;border-color:#00b4d8;transform:scale(1.03)}
 .lk-drop-list{max-height:200px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#333 #1a1a1a}
-.lk-srch-item{display:flex;align-items:center;gap:8px;padding:6px 10px;cursor:pointer;font-size:11.5px;color:#c8d6e8;border-bottom:1px solid #222;transition:background .1s}
+.lk-srch-item{display:flex;align-items:center;gap:8px;padding:6px 10px;cursor:pointer;font-size:13px;color:#c8d6e8;border-bottom:1px solid #222;transition:background .1s}
 .lk-srch-item:last-child{border-bottom:none}
 .lk-srch-item:hover{background:#0d2d35;color:#00b4d8}
 .lk-srch-item.sel{background:rgba(0,180,216,0.08);color:#00b4d8}
 .lk-srch-item.sel:hover{background:#0d2d35}
-.lk-srch-item-check{width:13px;height:13px;border-radius:2px;border:1px solid #444;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:9px;color:transparent;background:#111}
+.lk-srch-item-check{width:13px;height:13px;border-radius:2px;border:1px solid #444;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:13px;color:transparent;background:#111}
 .lk-srch-item.sel .lk-srch-item-check{background:#00b4d8;border-color:#00b4d8;color:#000}
 .lk-srch-item-body{display:flex;flex-direction:column;flex:1;min-width:0;gap:1px}
-.lk-srch-item-pop{flex-shrink:0;color:#444;font-size:12px;text-decoration:none;padding:0 4px;line-height:1;opacity:1;transition:color .15s}
+.lk-srch-item-pop{flex-shrink:0;color:#444;font-size:13px;text-decoration:none;padding:0 4px;line-height:1;opacity:1;transition:color .15s}
 .lk-srch-item-pop:hover{color:#00b4d8}
 .lk-srch-item-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lk-srch-item-sub{font-size:10px;color:#555;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:Consolas,monospace}
+.lk-srch-item-sub{font-size:13px;color:#555;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:Consolas,monospace}
 .lk-srch-item.sel .lk-srch-item-sub{color:#007a8a}
-.lk-srch-empty{padding:12px 10px;font-size:11px;color:#555;font-style:italic;text-align:center;line-height:1.6}
-.cr-ms{background:#181818;border:1px solid #2a2a2a;color:#e4e6eb;font-size:11.5px;font-family:inherit;padding:2px;outline:none;flex:1;min-width:0;scrollbar-width:thin;scrollbar-color:#333 #181818}
+.lk-srch-empty{padding:12px 10px;font-size:13px;color:#555;font-style:italic;text-align:center;line-height:1.6}
+.cr-ms{background:#181818;border:1px solid #2a2a2a;color:#e4e6eb;font-size:13px;font-family:inherit;padding:2px;outline:none;flex:1;min-width:0;scrollbar-width:thin;scrollbar-color:#333 #181818}
 .cr-ms option{padding:3px 6px;background:#181818;color:#e4e6eb}
 .cr-ms option:checked{background:#0d2226 !important;color:#00b4d8}
 .cr-cbp{position:relative;flex:1;min-width:0}
-.cr-cbp-trigger{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 8px;height:26px;background:#181818;border:1px solid #2a2a2a;border-radius:4px;cursor:pointer;font-size:11.5px;color:#c8d6e8;user-select:none;white-space:nowrap;overflow:hidden}
+.cr-cbp-trigger{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 8px;height:26px;background:#181818;border:1px solid #2a2a2a;border-radius:0;cursor:pointer;font-size:13px;color:#c8d6e8;user-select:none;white-space:nowrap;overflow:hidden}
 .cr-cbp-trigger:hover{border-color:#00b4d8}
 .cr-cbp-trigger-lbl{overflow:hidden;text-overflow:ellipsis;flex:1}
-.cr-cbp-trigger-arr{flex-shrink:0;opacity:0.5;font-size:9px}
-.cr-cbp-drop{position:absolute;top:calc(100% + 2px);left:0;right:0;z-index:999;background:#1e1e1e;border:1px solid #2a2a2a;border-radius:4px;max-height:160px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#333 #1e1e1e;box-shadow:0 4px 12px rgba(0,0,0,0.5);display:none}
+.cr-cbp-trigger-arr{flex-shrink:0;opacity:0.5;font-size:13px}
+.cr-cbp-drop{position:absolute;top:calc(100% + 2px);left:0;right:0;z-index:999;background:#1e1e1e;border:1px solid #2a2a2a;border-radius:0;max-height:160px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#333 #1e1e1e;box-shadow:0 4px 12px rgba(0,0,0,0.5);display:none}
 .cr-cbp-drop.open{display:block}
 .cr-cbp-close-row{display:flex;justify-content:flex-end;padding:4px 6px;border-bottom:1px solid #2a2a2a;background:#181818;position:sticky;top:0;z-index:1}
 .cr-cbp-close{border:1px solid rgba(0,180,216,.22);background:rgba(0,180,216,.08);color:#00b4d8;cursor:pointer;font-size:16px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border-radius:3px;transition:color .15s,background .15s,border-color .15s,transform .15s}
 .cr-cbp-close:hover{color:#fff;background:#00b4d8;border-color:#00b4d8;transform:scale(1.03)}
-.cr-cbp-item{display:flex;align-items:center;gap:6px;padding:4px 8px;cursor:pointer;font-size:11.5px;color:#c8d6e8;user-select:none}
+.cr-cbp-item{display:flex;align-items:center;gap:6px;padding:4px 8px;cursor:pointer;font-size:13px;color:#c8d6e8;user-select:none}
 .cr-cbp-item:hover{background:rgba(255,255,255,0.07)}
 .cr-cbp-item input[type="checkbox"]{accent-color:#00b4d8;cursor:pointer;width:12px;height:12px;flex-shrink:0}
 
@@ -400,12 +420,14 @@ label{color:#939393;font-size:12px;padding-left:2px;display:block;margin-bottom:
 .agg-row{display:flex;align-items:center;gap:4px;padding:4px 6px;background:#181818;border:1px solid #2a2a2a;margin-bottom:4px}
 .agg-row.is-groupby{border-left:2px solid #00b4d8}
 .agg-row.is-agg{border-left:2px solid #d4893a}
-.agg-fn-sel{background-color:#181818;border:1px solid #2a2a2a;color:#e4e6eb;font-size:11.5px;font-family:inherit;padding:4px 20px 4px 6px;outline:none;width:118px;cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%23555'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 5px center;transition:border .12s;flex-shrink:0}
+.agg-fn-sel{background-color:#181818;border:1px solid #2a2a2a;color:#e4e6eb;font-size:13px;font-family:inherit;height:26px;padding:0 20px 0 6px;outline:none;width:118px;cursor:pointer;appearance:none;border-radius:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%23555'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 5px center;transition:border .12s;flex-shrink:0}
 .agg-fn-sel:focus{border-color:#00b4d8}
-.agg-alias-inp{background:#181818;border:1px solid #2a2a2a;color:#e4e6eb;font-size:11.5px;font-family:Consolas,monospace;padding:4px 6px;outline:none;width:120px;flex-shrink:0;transition:border .12s}
+.agg-alias-inp{background:#181818;border:1px solid #2a2a2a;color:#e4e6eb;font-size:13px;font-family:Consolas,monospace;height:26px;padding:0 6px;outline:none;width:120px;flex-shrink:0;border-radius:0;transition:border .12s}
 .agg-alias-inp:focus{border-color:#00b4d8}
 .agg-alias-inp.invalid{border-color:rgba(200,50,50,.5)}
-.agg-mode-badge{font-size:9px;font-weight:700;padding:2px 5px;background:rgba(190,120,0,.15);color:#d4893a;border:1px solid rgba(190,120,0,.3)}
+.agg-mode-badge{font-size:13px;font-weight:700;padding:2px 5px;background:rgba(190,120,0,.15);color:#d4893a;border:1px solid rgba(190,120,0,.3)}
+@keyframes sec-flash{0%{background:transparent}20%{background:rgba(0,180,216,.15)}45%{background:transparent}70%{background:rgba(0,180,216,.10)}90%{background:transparent}100%{background:transparent}}
+.sec-flash{animation:sec-flash 2.5s ease forwards}
 
 /* ── Light Mode ─────────────────────────────────────────────────────── */
 :host-context(body.light-mode){background:#f5f6f8;color:#1a1a1a}
@@ -419,7 +441,9 @@ label{color:#939393;font-size:12px;padding-left:2px;display:block;margin-bottom:
 :host-context(body.light-mode) .section-title{color:#1a1a1a}
 :host-context(body.light-mode) .locked .section-title{color:#bbb}
 :host-context(body.light-mode) .locked .section-meta{color:#bbb}
-:host-context(body.light-mode) .section-chev{color:#999}
+:host-context(body.light-mode) .section-chev{color:#0091b5;background:rgba(0,145,181,.1)}
+:host-context(body.light-mode) .section-header:hover .section-chev{background:rgba(0,145,181,.18)}
+:host-context(body.light-mode) .locked .section-chev{color:#bbb;background:rgba(0,0,0,.05)}
 :host-context(body.light-mode) .hint{color:#aaa}
 :host-context(body.light-mode) .load-spinner{color:#999}
 
@@ -446,6 +470,7 @@ label{color:#939393;font-size:12px;padding-left:2px;display:block;margin-bottom:
 :host-context(body.light-mode) .dd-tbar-btn{background:#fff;border-color:#c8cdd0;color:#555}
 :host-context(body.light-mode) .dd-tbar-btn:hover{background:#eef7fb;color:#00b4d8;border-color:#00b4d8}
 :host-context(body.light-mode) .dd-tbar-count{color:#aaa}
+:host-context(body.light-mode) .dd-tbar-close:hover{background:#fdeaea!important;color:#c0392b!important;border-color:#c0392b!important}
 :host-context(body.light-mode) .dd-list{background:#fff;scrollbar-color:#c8cdd0 #f5f6f8}
 :host-context(body.light-mode) .dd-list::-webkit-scrollbar-thumb{background:#c8cdd0}
 :host-context(body.light-mode) .dd-item{color:#1a1a1a;border-bottom-color:#eef0f2}
@@ -454,6 +479,7 @@ label{color:#939393;font-size:12px;padding-left:2px;display:block;margin-bottom:
 :host-context(body.light-mode) .ent-icon{background:#e0f5fa;color:#007a95}
 :host-context(body.light-mode) .ent-display{color:#1a1a1a}
 :host-context(body.light-mode) .ent-logical{color:#8a9099}
+:host-context(body.light-mode) .rel-group-hdr{background:#e8eaeb;color:#888;border-bottom-color:#d0d4d8}
 
 /* column chips */
 :host-context(body.light-mode) .col-item{color:#1a1a1a;border-bottom-color:#eef0f2}
@@ -512,7 +538,8 @@ label{color:#939393;font-size:12px;padding-left:2px;display:block;margin-bottom:
 :host-context(body.light-mode) .lk-path{color:#8a9099}
 :host-context(body.light-mode) .lk-alias-disp{color:#8a9099}
 :host-context(body.light-mode) .lk-row>label{color:#5a6068}
-:host-context(body.light-mode) .jp{background:#fff;border-color:#c8cdd0;color:#888}
+:host-context(body.light-mode) .jt-sel{background:#fff;border-color:#c8cdd0;color:#1a1a1a}
+:host-context(body.light-mode) .jp-notice{color:#888;background:rgba(0,180,216,.05)}
 :host-context(body.light-mode) .alias-inp{background:#fff;border-color:#c8cdd0;color:#1a1a1a}
 :host-context(body.light-mode) .lk-sec-lbl{color:#888}
 :host-context(body.light-mode) .nested-lk-list{border-left-color:#d0d4d8}
@@ -543,8 +570,10 @@ label{color:#939393;font-size:12px;padding-left:2px;display:block;margin-bottom:
 /* sort */
 :host-context(body.light-mode) .sort-row{background:#eef0f2;border-color:#dde0e3}
 :host-context(body.light-mode) .sd{background:#fff;border-color:#c8cdd0;color:#888}
-:host-context(body.light-mode) .ib{color:#888}
-:host-context(body.light-mode) .ib:hover{background:#eef0f2;color:#1a1a1a}
+:host-context(body.light-mode) .sd.on{background:rgba(0,180,216,.1);color:#0096b4;border-color:#0096b4}
+:host-context(body.light-mode) .ib{color:#888;border-color:transparent}
+:host-context(body.light-mode) .ib:hover{background:#eef0f2;color:#1a1a1a;border-color:#d0d4d8}
+:host-context(body.light-mode) .ib.del:hover{background:rgba(200,50,50,.08);color:#cc3333;border-color:rgba(200,50,50,.2)}
 :host-context(body.light-mode) .add-btn{border-color:#c8cdd0;color:#888}
 :host-context(body.light-mode) .add-btn:hover{border-color:#00b4d8;color:#00b4d8;background:rgba(0,180,216,.04)}
 
@@ -556,6 +585,7 @@ label{color:#939393;font-size:12px;padding-left:2px;display:block;margin-bottom:
 /* options */
 :host-context(body.light-mode) .opt-lbl{color:#5a6068}
 :host-context(body.light-mode) .tog{background:#c8cdd0}
+:host-context(body.light-mode) .tog.on{background:#00b4d8}
 
 /* FetchXML editor */
 :host-context(body.light-mode) .xml-label{background:#eef0f2;border-bottom-color:#dde0e3;color:#888}
@@ -576,8 +606,15 @@ label{color:#939393;font-size:12px;padding-left:2px;display:block;margin-bottom:
 const STATIC_HTML = `
 <div id="fxb-root">
   <div class="tab-header">
-    <div class="tab-item active" data-action="switchTab" data-tab="design">Design</div>
-    <div class="tab-item" data-action="switchTab" data-tab="xml">FetchXML</div>
+    <div class="tab-seg">
+      <div class="tab-item active" data-action="switchTab" data-tab="design">Design</div>
+      <div class="tab-item" data-action="switchTab" data-tab="xml">FetchXML</div>
+    </div>
+    <label class="raw-mode-label" id="raw-mode-wrap">
+      <input type="checkbox" id="raw-mode-check" />
+      <span>RAW OUTPUT DATA</span>
+      <i class="raw-mode-info" data-tip="Show schema field names and unformatted values instead of display names, option set labels, and lookup links.">i</i>
+    </label>
   </div>
   <div id="panes">
     <!-- DESIGN PANE -->
@@ -589,9 +626,9 @@ const STATIC_HTML = `
           <div class="section-header open" data-action="secTog">
             <div class="step-badge">1</div>
             <div class="section-title">Table</div>
-            <div class="section-meta" id="sm-table">—</div>
-            <button class="ib" data-action="reset" style="font-size:10px;padding:2px 7px;flex-shrink:0">↺ Reset</button>
-            <div class="section-chev">▾</div>
+            <div class="section-meta" id="sm-table">-</div>
+            <button class="ib" data-action="reset" style="font-size:13px;padding:2px 7px;flex-shrink:0">↺ Reset</button>
+            <div class="section-chev"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 5L7 9L11 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
           </div>
           <div class="section-body">
             <div style="display:flex;gap:8px;align-items:flex-start">
@@ -607,7 +644,7 @@ const STATIC_HTML = `
                 </div>
               </div>
               <div style="flex:1;min-width:0;position:relative">
-                <label style="color:#555">Select view <span style="font-size:10px;color:#333">(optional)</span></label>
+                <label>Select view <span style="font-size:13px;color:#888">(optional)</span></label>
                 <button class="dd-trigger" id="trig-view" data-action="tog" data-key="view" disabled style="pointer-events:none;opacity:.35">
                   <span class="dd-trigger-lbl ph" id="lbl-view">Choose a view…</span>
                   <span class="dd-arrow">▾</span>
@@ -619,8 +656,8 @@ const STATIC_HTML = `
               </div>
             </div>
             <div style="display:flex;gap:8px;margin-top:4px">
-              <div style="flex:1;font-size:10.5px;color:#444;font-family:Consolas,monospace" id="sm-table-sub"></div>
-              <div style="flex:1;font-size:10.5px;color:#444;font-family:Consolas,monospace" id="sm-view">—</div>
+              <div style="flex:1;font-size:13px;color:#888;font-family:Consolas,monospace" id="sm-table-sub"></div>
+              <div style="flex:1;font-size:13px;color:#888;font-family:Consolas,monospace" id="sm-view">-</div>
             </div>
           </div>
         </div>
@@ -631,7 +668,7 @@ const STATIC_HTML = `
             <div class="step-badge">2</div>
             <div class="section-title">Columns</div>
             <div class="section-meta" id="sm-cols">0 selected</div>
-            <div class="section-chev">▾</div>
+            <div class="section-chev"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 5L7 9L11 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
           </div>
           <div class="section-body" style="position:relative">
             <div id="cols-chip-wrap">
@@ -642,6 +679,7 @@ const STATIC_HTML = `
                 <div class="dd-toolbar">
                   <button class="dd-tbar-btn" data-action="selAll" data-lkid="">Select All</button>
                   <button class="dd-tbar-btn" data-action="clrCols" data-lkid="">Clear</button>
+                  <button class="dd-tbar-btn dd-tbar-close" data-action="closeDD" data-ddid="dd-cols">Close ✕</button>
                   <span class="dd-tbar-count" id="cnt-cols">0 selected</span>
                 </div>
                 <div class="dd-list" id="list-cols"></div>
@@ -660,7 +698,7 @@ const STATIC_HTML = `
             <div class="step-badge">3</div>
             <div class="section-title">Filters</div>
             <div class="section-meta" id="sm-filt">0 conditions</div>
-            <div class="section-chev">▾</div>
+            <div class="section-chev"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 5L7 9L11 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
           </div>
           <div class="section-body">
             <div id="filter-root"></div>
@@ -677,7 +715,7 @@ const STATIC_HTML = `
             <div class="step-badge">4</div>
             <div class="section-title">Sort Order</div>
             <div class="section-meta" id="sm-sort">0 sorts</div>
-            <div class="section-chev">▾</div>
+            <div class="section-chev"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 5L7 9L11 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
           </div>
           <div class="section-body">
             <div id="sort-list"></div>
@@ -697,7 +735,7 @@ const STATIC_HTML = `
             <div class="step-badge">5</div>
             <div class="section-title">Related Tables</div>
             <div class="section-meta" id="sm-links">0 joined</div>
-            <div class="section-chev">▾</div>
+            <div class="section-chev"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 5L7 9L11 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
           </div>
           <div class="section-body">
             <div id="lk-root"></div>
@@ -717,13 +755,13 @@ const STATIC_HTML = `
             <div class="step-badge">6</div>
             <div class="section-title">Query Options</div>
             <div class="section-meta" id="sm-opts"></div>
-            <div class="section-chev">▾</div>
+            <div class="section-chev"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 5L7 9L11 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
           </div>
           <div class="section-body">
             <div class="opt-row"><div class="opt-lbl">Aggregate Mode (GROUP BY / SUM / AVG…)</div><div class="tog" id="tog-agg" data-action="togOpt" data-key="aggregate"></div></div>
             <div class="opt-row" id="opt-row-distinct"><div class="opt-lbl">Distinct results only</div><div class="tog" id="tog-dist" data-action="togOpt" data-key="distinct"></div></div>
-            <div class="opt-row"><div class="opt-lbl">Page size (count)</div><input class="num-in" type="number" id="opt-count" min="1" placeholder="—" data-input-action="optInput"></div>
-            <div class="opt-row"><div class="opt-lbl">Page number</div><input class="num-in" type="number" id="opt-page" min="1" placeholder="—" data-input-action="optInput"></div>
+            <div class="opt-row"><div class="opt-lbl">Page size (count)</div><input class="num-in" type="number" id="opt-count" min="1" placeholder="-" data-input-action="optInput"></div>
+            <div class="opt-row"><div class="opt-lbl">Page number</div><input class="num-in" type="number" id="opt-page" min="1" placeholder="-" data-input-action="optInput"></div>
           </div>
         </div>
 
@@ -764,23 +802,6 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
 
   const $ = (id: string) => shadow!.getElementById(id);
 
-  const ensureColumnPopupCloseButtons = () => {
-    shadow!.querySelectorAll<HTMLElement>('.dd-popup .dd-search').forEach(search => {
-      const inp = search.querySelector<HTMLInputElement>('input[data-input-action="rl_cols"]');
-      if (!inp || search.querySelector('.dd-close')) return;
-      const popup = search.closest<HTMLElement>('.dd-popup');
-      if (!popup?.id) return;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'dd-close';
-      btn.title = 'Close';
-      btn.textContent = '×';
-      btn.dataset.action = 'closeDD';
-      btn.dataset.ddid = popup.id;
-      search.appendChild(btn);
-    });
-  };
-  ensureColumnPopupCloseButtons();
 
   // ── Data ──────────────────────────────────────────────────────────
   const DATA: {
@@ -849,22 +870,24 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
       if (S.opts.count && S.opts.page) fa.push(`page="${S.opts.page}"`);
       const L = [`<fetch ${fa.join(' ')}>`, `  <entity name="${S.entity}">`];
       S.fields.forEach((f:any) => {
-        if (!f.alias) return; // skip rows missing alias — they generate a warning
+        if (!f.alias) return; // skip rows missing alias - they generate a warning
         if (f.aggr === 'groupby') {
           L.push(`    <attribute name="${f.attr}" groupby="true" alias="${f.alias}"/>`);
         } else if (f.aggr === 'count') {
-          const attr = f.attr || S.entity;
+          const attr = f.attr || DATA.meta[S.entity!]?.primaryId || S.entity;
           L.push(`    <attribute name="${attr}" aggregate="count" alias="${f.alias}"/>`);
         } else if (f.aggr) {
           L.push(`    <attribute name="${f.attr}" aggregate="${f.aggr}" alias="${f.alias}"/>`);
         }
       });
+      const validAliases = new Set(S.fields.map((f:any) => f.alias).filter(Boolean));
       S.sorts.forEach((s:any) => {
-        if (s.isAggAlias) {
+        if (s.isAggAlias && validAliases.has(s.attr)) {
           L.push(`    <order alias="${s.attr}" descending="${s.desc?'true':'false'}"/>`);
         }
       });
       L.push(...this.filt(S.rootF, 4, S.entity || ''));
+      S.links.forEach((lk:any) => L.push(...this.link(lk, 4)));
       L.push('  </entity>', '</fetch>');
       return L.join('\n');
     },
@@ -904,7 +927,7 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
           });
           L.push(`${p}  </condition>`);
         } else {
-          // Single lookup value — check for entity (uitype) in valLabel "name|entity"
+          // Single lookup value - check for entity (uitype) in valLabel "name|entity"
           const lbl0=(c.valLabel||'').split('||')[0]||'';
           const sep=lbl0.lastIndexOf('|');
           const ut0=sep>0?lbl0.slice(sep+1):'';
@@ -919,6 +942,19 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
     link(lk: any, i: number): string[] {
       const p = ' '.repeat(i); const r = lk.rel;
       const al = lk.alias ? ` alias="${lk.alias}"` : '';
+      if (r.kind === 'N:N') {
+        // N:N requires two nested link-entities: intersect (invisible) then target
+        const L: string[] = [];
+        L.push(`${p}<link-entity name="${r.intersectEntity}" from="${r.intersectFromAttr}" to="${r.fromAttr}" visible="false" intersect="true">`);
+        L.push(`${p}  <link-entity name="${r.toEntity}" from="${r.intersectToAttr}" to="${r.toAttr}"${al}>`);
+        (lk.fields||[]).forEach((a:string)=>L.push(`${p}    <attribute name="${a}"/>`));
+        S.sorts.filter((s:any)=>s.alias===lk.alias).forEach((s:any)=>L.push(`${p}    <order attribute="${s.attr}" descending="${s.desc?'true':'false'}"/>`));
+        if (lk.filter&&this.hc(lk.filter)) L.push(...this.filt(lk.filter,i+4,r.toEntity));
+        (lk.links||[]).forEach((ch:any)=>L.push(...this.link(ch,i+4)));
+        L.push(`${p}  </link-entity>`);
+        L.push(`${p}</link-entity>`);
+        return L;
+      }
       const L = [`${p}<link-entity name="${r.toEntity}" from="${r.toAttr}" to="${r.fromAttr}" link-type="${lk.joinType}"${al}>`];
       (lk.fields||[]).forEach((a:string)=>L.push(`${p}  <attribute name="${a}"/>`));
       S.sorts.filter((s:any)=>s.alias===lk.alias).forEach((s:any)=>L.push(`${p}  <order attribute="${s.attr}" descending="${s.desc?'true':'false'}"/>`));
@@ -951,8 +987,11 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
         else aggr = 'groupby'; // fallback
         return { attr: name, alias: alias || null, aggr };
       });
-      const rootF = newG('and');
-      [...en.querySelectorAll(':scope>filter')].forEach(f=>this.pF(f,rootF));
+      const rootFWrap = newG('and');
+      [...en.querySelectorAll(':scope>filter')].forEach(f=>this.pF(f,rootFWrap));
+      // Unwrap the synthetic container: if it has no direct conditions and exactly one kid,
+      // use the kid as the real root (prevents an extra <filter> wrapper on every round-trip).
+      const rootF = (rootFWrap.conds.length===0 && rootFWrap.kids.length===1) ? rootFWrap.kids[0] : rootFWrap;
       const orders: any[] = [...en.querySelectorAll(':scope>order')].map(o=>{
         const aliasAttr = o.getAttribute('alias');
         const attrAttr = o.getAttribute('attribute');
@@ -1011,8 +1050,9 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
       const fields=[...le.querySelectorAll(':scope>attribute')].map(a=>a.getAttribute('name')!);
       const rel={name:'',display:toEnt,fromAttr,toEntity:toEnt,toAttr};
       [...le.querySelectorAll(':scope>order')].forEach(o=>orders.push({attr:o.getAttribute('attribute'),alias,desc:o.getAttribute('descending')==='true'}));
-      const filter=newG('and');
-      [...le.querySelectorAll(':scope>filter')].forEach(f=>Parser.pF(f,filter));
+      const filterWrap=newG('and');
+      [...le.querySelectorAll(':scope>filter')].forEach(f=>Parser.pF(f,filterWrap));
+      const filter=(filterWrap.conds.length===0&&filterWrap.kids.length===1)?filterWrap.kids[0]:filterWrap;
       const links=[...le.querySelectorAll(':scope>link-entity')].map(nle=>Parser.pL(nle,orders));
       return {id:nid(),rel,alias,joinType,fields,filter,links};
     },
@@ -1113,15 +1153,31 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
     const listId='list-rel-'+(parentLkId||'root'); const el=$(listId); if(!el) return;
     let entName=S.entity; if(parentLkId){const lk=S.findLink(S.links,parentLkId);if(lk)entName=lk.rel.toEntity;}
     if(!entName){el.innerHTML='<div class="hint">No table selected</div>';return;}
-    const rels=DATA.meta[entName]?.rels||[]; const lq=q.toLowerCase();
+    const allRels:any[]=DATA.meta[entName]?.rels||[]; const lq=q.toLowerCase();
     const parentAttr=parentLkId?`data-parent-lkid="${parentLkId}"`:'data-parent-lkid=""';
-    el.innerHTML=rels.filter(r=>!lq||r.display.toLowerCase().includes(lq)||r.toEntity.includes(lq))
-      .map(r=>`<div class="dd-item" data-action="addLink" data-relname="${r.name}" data-parent-ent="${entName}" ${parentAttr}>
+    const filtered=allRels.filter((r:any)=>!lq||r.display.toLowerCase().includes(lq)||r.toEntity.includes(lq)||r.name.toLowerCase().includes(lq));
+    const n1=filtered.filter((r:any)=>r.kind==='N:1');
+    const on=filtered.filter((r:any)=>r.kind==='1:N');
+    const nn=filtered.filter((r:any)=>r.kind==='N:N');
+    function relItem(r:any,badge:string):string {
+      const dispEnt=DATA.entities.find((e:any)=>e.name===r.toEntity)?.display||r.toEntity;
+      const joinPath=r.kind==='N:N'
+        ?`via ${r.intersectEntity} · ${r.name}`
+        :`${entName}.${r.fromAttr} → ${r.toEntity}.${r.toAttr}`;
+      return `<div class="dd-item" data-action="addLink" data-relname="${r.name}" data-parent-ent="${entName}" ${parentAttr}>
+        <span class="view-badge ${badge}">${r.kind}</span>
         <div class="ent-names">
-          <div class="ent-display">${r.display} <span style="color:#444;font-size:10px">(${r.toEntity})</span></div>
-          <div class="ent-logical">${entName}.${r.fromAttr} → ${r.toEntity}.${r.toAttr}</div>
+          <div class="ent-display">${dispEnt} <span style="color:#555;font-weight:400">(${r.toEntity})</span></div>
+          <div class="ent-logical">${joinPath}</div>
         </div>
-      </div>`).join('')||'<div class="hint">No relationships found</div>';
+      </div>`;
+    }
+    function group(title:string,items:any[],badge:string):string {
+      if(!items.length) return '';
+      return `<div class="rel-group-hdr">${title} <span style="float:right;font-weight:400">${items.length}</span></div>`+items.map((r:any)=>relItem(r,badge)).join('');
+    }
+    const html=group('N:1 - Lookup / Parent',n1,'rb-n1')+group('1:N - Related / Child',on,'rb-1n')+group('N:N - Many to Many',nn,'rb-nn');
+    el.innerHTML=html||'<div class="hint">No relationships found</div>';
   }
 
   function rlCols(q: string, lkId: string|null) {
@@ -1138,7 +1194,7 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
     });
     const lkAttr=lkId?`data-lkid="${lkId}"`:'data-lkid=""';
     el.innerHTML=attrs.map(a=>{const chk=sel.includes(a.n);
-      return `<div class="col-item${chk?' chk':''}" data-action="togCol" data-attr="${a.n}" ${lkAttr}>
+      return `<div class="col-item${chk?' chk':''}" data-action="togCol" data-attr="${a.n}" ${lkAttr} title="${a.d}\n${a.n}">
         <input type="checkbox"${chk?' checked':''}><span class="type-badge tb-${a.t}">${a.t}</span>
         <div class="col-names"><div class="col-disp">${a.d}</div><div class="col-logical">${a.n}</div></div>
       </div>`;}).join('')||'<div class="hint">No attributes found</div>';
@@ -1156,9 +1212,9 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
         const fnLabel = f.aggr === 'groupby' ? 'GROUP BY' : (f.aggr||'').toUpperCase();
         return `<div class="col-item" data-action="addAggSort" data-alias="${f.alias}">
           <span class="type-badge tb-default">${fnLabel}</span>
-          <div class="col-names"><div class="col-disp" style="color:#d4893a">${f.alias}</div><div class="col-logical">${f.attr||'—'}</div></div>
+          <div class="col-names"><div class="col-disp" style="color:#d4893a">${f.alias}</div><div class="col-logical">${f.attr||'-'}</div></div>
         </div>`;
-      }).join('') || '<div class="hint">No aggregate aliases — add fields first</div>';
+      }).join('') || '<div class="hint">No aggregate aliases - add fields first</div>';
       return;
     }
 
@@ -1175,6 +1231,16 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
   }
 
   // ── Aggregate helpers ─────────────────────────────────────────────
+  const NUMERIC_TYPES = new Set(['integer','bigint','decimal','double','money']);
+  const DATETIME_TYPES = new Set(['datetime']);
+
+  function aggrFnsFor(type: string, hasField: boolean): string[] {
+    if (!hasField)                     return ['count'];
+    if (NUMERIC_TYPES.has(type))       return ['count','countcolumn','sum','avg','min','max'];
+    if (DATETIME_TYPES.has(type))      return ['count','countcolumn','min','max'];
+    return ['count','countcolumn'];
+  }
+
   function autoAlias(aggr: string, attr: string): string {
     if (aggr === 'groupby')      return 'grp_' + attr;
     if (aggr === 'count')        return 'count_all';
@@ -1182,47 +1248,67 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
     return aggr + '_' + attr;
   }
 
+  function uniqueAlias(base: string, excludeIdx: number): string {
+    const others = S.fields
+      .filter((_: any, i: number) => i !== excludeIdx)
+      .map((f: any) => f.alias)
+      .filter(Boolean);
+    if (!others.includes(base)) return base;
+    let n = 2;
+    while (others.includes(`${base}_${n}`)) n++;
+    return `${base}_${n}`;
+  }
+
   function renderAggRows() {
     const el = $('agg-rows-list'); if (!el) return;
     const attrs = S.entity ? (DATA.meta[S.entity]?.attrs || []) : [];
+    el.innerHTML = '';
     if (!S.fields.length) {
-      el.innerHTML = '<div class="hint">No aggregate fields — click ＋ to add one</div>';
+      el.innerHTML = '<div class="hint">No aggregate fields - click ＋ to add one</div>';
     } else {
-      el.innerHTML = S.fields.map((f: any, i: number) => {
-        const isGrp = f.aggr === 'groupby';
-        const cls = isGrp ? 'is-groupby' : 'is-agg';
-        const attrOpts = attrs.map((a: any) =>
-          `<option value="${a.n}"${f.attr === a.n ? ' selected' : ''}>${a.d}</option>`
-        ).join('');
-        const fnVal = f.aggr || 'groupby';
-        return `<div class="agg-row ${cls}">
-          <select class="cr-s" style="flex:1" data-action="setAggField" data-idx="${i}">
-            <option value="">— Field —</option>${attrOpts}
-          </select>
-          <select class="agg-fn-sel" data-action="setAggFn" data-idx="${i}">
-            <option value="groupby"${fnVal==='groupby'?' selected':''}>Group By</option>
-            <option value="sum"${fnVal==='sum'?' selected':''}>SUM</option>
-            <option value="avg"${fnVal==='avg'?' selected':''}>AVG</option>
-            <option value="count"${fnVal==='count'?' selected':''}>COUNT(*)</option>
-            <option value="countcolumn"${fnVal==='countcolumn'?' selected':''}>COUNT(Col)</option>
-            <option value="min"${fnVal==='min'?' selected':''}>MIN</option>
-            <option value="max"${fnVal==='max'?' selected':''}>MAX</option>
-          </select>
-          <input class="agg-alias-inp${!f.alias?' invalid':''}" value="${f.alias||''}" placeholder="alias" data-action="setAggAlias" data-idx="${i}">
-          <button class="ib del" data-action="rmAggRow" data-idx="${i}">✕</button>
-        </div>`;
-      }).join('');
+      S.fields.forEach((f: any, i: number) => {
+        const fnVal = f.aggr || 'count';
+
+        const row = document.createElement('div');
+        row.className = 'agg-row is-agg';
+
+        row.appendChild(buildAggFieldPicker(f, i, attrs));
+
+        const attrMeta = attrs.find((a: any) => a.n === f.attr);
+        const validFns = aggrFnsFor(attrMeta?.t || '', !!f.attr);
+        const ALL_FNS: [string,string][] = [
+          ['count','COUNT(*)'],['countcolumn','COUNT(Col)'],
+          ['sum','SUM'],['avg','AVG'],['min','MIN'],['max','MAX']
+        ];
+        const fnSel = document.createElement('select');
+        fnSel.className = 'agg-fn-sel';
+        Object.assign(fnSel.dataset, { action: 'setAggFn', idx: String(i) });
+        fnSel.innerHTML = ALL_FNS
+          .filter(([v]) => validFns.includes(v))
+          .map(([v,l]) => `<option value="${v}"${fnVal===v?' selected':''}>${l}</option>`).join('');
+        row.appendChild(fnSel);
+
+        const aliasInp = document.createElement('input') as HTMLInputElement;
+        aliasInp.className = `agg-alias-inp${!f.alias ? ' invalid' : ''}`;
+        aliasInp.value = f.alias || '';
+        aliasInp.placeholder = 'alias';
+        Object.assign(aliasInp.dataset, { action: 'setAggAlias', idx: String(i) });
+        row.appendChild(aliasInp);
+
+        const rm = document.createElement('button');
+        rm.className = 'ib del'; rm.textContent = '✕';
+        Object.assign(rm.dataset, { action: 'rmAggRow', idx: String(i) });
+        row.appendChild(rm);
+
+        el.appendChild(row);
+      });
     }
     // Update section meta
     const sm = $('sm-cols');
     if (sm) {
-      const grpCnt = S.fields.filter((f: any) => f.aggr === 'groupby').length;
-      const aggCnt = S.fields.filter((f: any) => f.aggr && f.aggr !== 'groupby').length;
-      const parts: string[] = [];
-      if (grpCnt) parts.push(grpCnt + ' group');
-      if (aggCnt) parts.push(aggCnt + ' agg');
-      sm.innerHTML = parts.length
-        ? parts.join(', ') + ' <span class="agg-mode-badge">AGG</span>'
+      const cnt = S.fields.length;
+      sm.innerHTML = cnt
+        ? cnt + ' agg <span class="agg-mode-badge">AGG</span>'
         : '<span class="agg-mode-badge">AGG</span>';
     }
   }
@@ -1261,8 +1347,8 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
       </div>
       <span class="fg-lbl">${isRoot?'Root filter':''}</span>
       <div class="fg-btns">
-        <button class="ib" data-action="addCond" data-gid="${g.id}" ${lkAttr}>＋</button>
-        <button class="ib" data-action="addGrp" data-gid="${g.id}" ${lkAttr} style="font-size:9px">＋grp</button>
+        <button class="ib" data-action="addCond" data-gid="${g.id}" ${lkAttr}>＋ cond</button>
+        <button class="ib" data-action="addGrp" data-gid="${g.id}" ${lkAttr} style="font-size:13px">＋ grp</button>
         ${!isRoot?`<button class="ib del" data-action="rmGrp" data-gid="${g.id}" ${lkAttr}>✕</button>`:''}
       </div>
     </div><div id="conds_${g.id}"></div>`;
@@ -1314,7 +1400,7 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
         trigBadge.style.borderColor=(TYPE_COLOR[sel.t]||'#9ca3af')+'55';
         trigBadge.style.display='';
       } else {
-        trigName.textContent=c.field?`[${c.field}]`:'— Field —'; trigName.style.opacity=c.field?'1':'0.45';
+        trigName.textContent=c.field?`[${c.field}]`:'- Field -'; trigName.style.opacity=c.field?'1':'0.45';
         trigBadge.style.display='none';
       }
     };
@@ -1325,19 +1411,19 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
       const filtered=q?attrs.filter((a:any)=>a.d.toLowerCase().includes(lq)||a.n.toLowerCase().includes(lq)):attrs;
       // blank option
       const ph=document.createElement('div'); ph.className='fp-item fp-item-ph';
-      ph.textContent='— Field —';
+      ph.textContent='- Field -';
       ph.addEventListener('mousedown',(ev)=>{ ev.preventDefault(); drop.classList.remove('open'); App.setCF(gId,c.id,'',lkId); });
       list.appendChild(ph);
       if(!filtered.length){ list.innerHTML+='<div class="fp-empty">No fields found</div>'; return; }
       filtered.forEach((a:any)=>{
-        const item=document.createElement('div'); item.className='fp-item'+(c.field===a.n?' sel':'');
+        const item=document.createElement('div'); item.className='fp-item'+(c.field===a.n?' sel':''); item.title=`${a.d}\n${a.n}`;
         const nm=document.createElement('span'); nm.className='fp-item-name'; nm.textContent=a.d;
         const lg=document.createElement('span'); lg.className='fp-item-logical'; lg.textContent=a.n;
         const bd=document.createElement('span'); bd.className='fp-item-badge';
         bd.textContent=TYPE_SHORT_FP[a.t]||a.t;
         bd.style.color=TYPE_COLOR[a.t]||'#9ca3af';
         bd.style.borderColor=(TYPE_COLOR[a.t]||'#9ca3af')+'55';
-        item.appendChild(nm); item.appendChild(lg); item.appendChild(bd);
+        item.appendChild(bd); item.appendChild(nm); item.appendChild(lg);
         item.addEventListener('mousedown',(ev)=>{ ev.preventDefault(); drop.classList.remove('open'); App.setCF(gId,c.id,a.n,lkId); });
         list.appendChild(item);
       });
@@ -1352,6 +1438,72 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
     });
     document.addEventListener('click',(e)=>{ if(!e.composedPath().includes(wrap)) drop.classList.remove('open'); },{capture:false,passive:true});
     searchInp.addEventListener('input',()=>renderList(searchInp.value.trim()));
+
+    return wrap;
+  }
+
+  function buildAggFieldPicker(f: any, idx: number, attrs: any[]): HTMLElement {
+    const wrap = document.createElement('div'); wrap.className = 'fp-wrap';
+
+    const trigger = document.createElement('div'); trigger.className = 'fp-trigger';
+    const trigName = document.createElement('span'); trigName.className = 'fp-trigger-name';
+    const trigBadge = document.createElement('span'); trigBadge.className = 'fp-trigger-badge';
+    const trigArr = document.createElement('span'); trigArr.className = 'fp-trigger-arr'; trigArr.textContent = '▾';
+    trigger.appendChild(trigName); trigger.appendChild(trigBadge); trigger.appendChild(trigArr);
+    wrap.appendChild(trigger);
+
+    const drop = document.createElement('div'); drop.className = 'fp-drop'; wrap.appendChild(drop);
+    const searchInp = document.createElement('input') as HTMLInputElement;
+    searchInp.className = 'fp-search'; searchInp.type = 'text'; searchInp.placeholder = 'Search fields…';
+    drop.appendChild(searchInp);
+    const list = document.createElement('div'); list.className = 'fp-list'; drop.appendChild(list);
+
+    const updateTrigger = () => {
+      const sel = attrs.find((a: any) => a.n === f.attr);
+      if (sel) {
+        trigName.textContent = sel.d; trigName.style.opacity = '1';
+        trigBadge.textContent = TYPE_SHORT_FP[sel.t] || sel.t;
+        trigBadge.style.color = TYPE_COLOR[sel.t] || '#9ca3af';
+        trigBadge.style.borderColor = (TYPE_COLOR[sel.t] || '#9ca3af') + '55';
+        trigBadge.style.display = '';
+      } else {
+        trigName.textContent = f.attr ? `[${f.attr}]` : '- Field -'; trigName.style.opacity = f.attr ? '1' : '0.45';
+        trigBadge.style.display = 'none';
+      }
+    };
+
+    const renderList = (q: string) => {
+      list.innerHTML = '';
+      const lq = q.toLowerCase();
+      const filtered = q ? attrs.filter((a: any) => a.d.toLowerCase().includes(lq) || a.n.toLowerCase().includes(lq)) : attrs;
+      const ph = document.createElement('div'); ph.className = 'fp-item fp-item-ph';
+      ph.textContent = '- Field -';
+      ph.addEventListener('mousedown', (ev) => { ev.preventDefault(); drop.classList.remove('open'); App.setAggField(idx, ''); });
+      list.appendChild(ph);
+      if (!filtered.length) { list.innerHTML += '<div class="fp-empty">No fields found</div>'; return; }
+      filtered.forEach((a: any) => {
+        const item = document.createElement('div'); item.className = 'fp-item' + (f.attr === a.n ? ' sel' : ''); item.title = `${a.d}\n${a.n}`;
+        const nm = document.createElement('span'); nm.className = 'fp-item-name'; nm.textContent = a.d;
+        const lg = document.createElement('span'); lg.className = 'fp-item-logical'; lg.textContent = a.n;
+        const bd = document.createElement('span'); bd.className = 'fp-item-badge';
+        bd.textContent = TYPE_SHORT_FP[a.t] || a.t;
+        bd.style.color = TYPE_COLOR[a.t] || '#9ca3af';
+        bd.style.borderColor = (TYPE_COLOR[a.t] || '#9ca3af') + '55';
+        item.appendChild(bd); item.appendChild(nm); item.appendChild(lg);
+        item.addEventListener('mousedown', (ev) => { ev.preventDefault(); drop.classList.remove('open'); App.setAggField(idx, a.n); });
+        list.appendChild(item);
+      });
+    };
+
+    updateTrigger();
+
+    trigger.addEventListener('click', (e) => { e.stopPropagation();
+      const wasOpen = drop.classList.contains('open');
+      drop.classList.toggle('open', !wasOpen);
+      if (!wasOpen) { searchInp.value = ''; renderList(''); setTimeout(() => searchInp.focus(), 40); }
+    });
+    document.addEventListener('click', (e) => { if (!e.composedPath().includes(wrap)) drop.classList.remove('open'); }, { capture: false, passive: true });
+    searchInp.addEventListener('input', () => renderList(searchInp.value.trim()));
 
     return wrap;
   }
@@ -1378,7 +1530,7 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
 
   function buildCondVal(c:any, type:string, gId:string, lkId:string|null, entName:string): HTMLElement {
     if (NO_VAL.has(c.op)) {
-      const s=document.createElement('span'); s.className='cr-noval'; s.textContent='—'; return s;
+      const s=document.createElement('span'); s.className='cr-noval'; s.textContent='-'; return s;
     }
     if (X_VAL.has(c.op)) {
       const inp=document.createElement('input') as HTMLInputElement;
@@ -1391,7 +1543,7 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
       const sel=document.createElement('select') as HTMLSelectElement;
       sel.className='cr-s'; sel.style.flex='1';
       Object.assign(sel.dataset,{action:'setCV',gid:gId,cid:c.id}); if(lkId) sel.dataset.lkid=lkId;
-      sel.innerHTML=`<option value="">—</option><option value="1"${c.val==='1'?' selected':''}>True</option><option value="0"${c.val==='0'?' selected':''}>False</option>`;
+      sel.innerHTML=`<option value="">-</option><option value="1"${c.val==='1'?' selected':''}>True</option><option value="0"${c.val==='0'?' selected':''}>False</option>`;
       return sel;
     }
     if (['integer','bigint','decimal','money','double'].includes(type)) {
@@ -1410,6 +1562,7 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
     }
     if (['picklist','state','status'].includes(type)) {
       if (MULTI_VAL.has(c.op)) return buildCheckboxPicker(c, gId, lkId, entName);
+      if (c.op==='eq' || c.op==='ne') return buildOptionSetSelect(c, gId, lkId, entName);
       // LIKE_WRAP ops (contains/not-contains/starts-with/not-starts-with/ends-with/not-ends-with) → text input
       const inp=document.createElement('input') as HTMLInputElement;
       inp.className='cr-v'; inp.type='text'; inp.placeholder='Value';
@@ -1428,7 +1581,7 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
       inp.addEventListener('input',()=>{ c.val=inp.value; syncXML(); });
       return inp;
     }
-    if ((['lookup','customer','owner'].includes(type) || isPrimaryIdLookupField(entName, c.field, type)) && (c.op==='eq'||c.op==='ne')) {
+    if ((['lookup','customer','owner'].includes(type) || isPrimaryIdLookupField(entName, c.field, type)) && (c.op==='eq'||c.op==='ne'||c.op==='in'||c.op==='not-in')) {
       return buildLookupWidget(c, gId, lkId, entName);
     }
     // Default: text input (string, memo, uniqueidentifier, in/not-in multi-text, lookup other ops)
@@ -1440,6 +1593,27 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
     return inp;
   }
 
+
+  function buildOptionSetSelect(c:any, gId:string, lkId:string|null, entName:string): HTMLElement {
+    const cacheKey=`${entName}|${c.field}`;
+    const sel=document.createElement('select'); sel.className='cr-s'; sel.style.flex='1';
+    Object.assign(sel.dataset,{action:'setCV',gid:gId,cid:c.id}); if(lkId) sel.dataset.lkid=lkId;
+    const renderOpts=(opts:{v:number;l:string}[])=>{
+      sel.innerHTML=`<option value="">- Select -</option>`+
+        opts.map(o=>`<option value="${o.v}"${String(c.val)===String(o.v)?' selected':''}>${o.l}</option>`).join('');
+    };
+    if (DATA.optionSets[cacheKey]) {
+      renderOpts(DATA.optionSets[cacheKey]);
+    } else {
+      sel.innerHTML='<option>Loading…</option>';
+      if (callbacks.fetchAttrOptions) {
+        callbacks.fetchAttrOptions(entName, c.field).then(opts=>{
+          DATA.optionSets[cacheKey]=opts; renderOpts(opts);
+        }).catch(()=>{ sel.innerHTML='<option value="">-</option>'; });
+      }
+    }
+    return sel;
+  }
 
   function buildCheckboxPicker(c:any, _gId:string, _lkId:string|null, entName:string): HTMLElement {
     const cacheKey=`${entName}|${c.field}`;
@@ -1510,7 +1684,7 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
     // Active entity for multi-target lookups (e.g. customerid → account or contact)
     let activeEntity='';
 
-    type LkEntry={id:string;name:string;entity?:string;url?:string};
+    type LkEntry={id:string;name:string;entity?:string;url?:string;unresolved?:boolean;notFound?:boolean};
     const selected:LkEntry[]=c.valLabel
       ? c.val.split(',').map((id:string,i:number)=>{
           const lbl=(c.valLabel.split('||')[i]||id).trim();
@@ -1519,7 +1693,9 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
           if(sep>0){ return {id:id.trim(),name:lbl.slice(0,sep),entity:lbl.slice(sep+1)}; }
           return {id:id.trim(),name:lbl};
         }).filter((e:LkEntry)=>e.id)
-      : [];
+      : c.val
+        ? c.val.split(',').map((id:string)=>id.replace(/[{}]/g,'').trim()).filter(Boolean).map((id:string)=>({id,name:id,unresolved:true} as LkEntry))
+        : [];
 
     const saveState=()=>{
       c.val=selected.map(e=>e.id).join(',');
@@ -1548,13 +1724,13 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
     // Search panel
     const searchDrop=document.createElement('div'); searchDrop.className='lk-drop'; wrap.appendChild(searchDrop);
 
-    // Entity picker row — only shown when lookup has multiple target entities
+    // Entity picker row - only shown when lookup has multiple target entities
     const entRow=document.createElement('div'); entRow.className='lk-drop-field-row'; entRow.style.display='none';
     const entLbl=document.createElement('span'); entLbl.className='lk-drop-field-lbl'; entLbl.textContent='Search in';
     const entSel=document.createElement('select') as HTMLSelectElement; entSel.className='lk-drop-field-sel';
     entRow.appendChild(entLbl); entRow.appendChild(entSel); searchDrop.appendChild(entRow);
 
-    // Field-by picker row — populated lazily on open so meta is guaranteed loaded
+    // Field-by picker row - populated lazily on open so meta is guaranteed loaded
     const fieldRow=document.createElement('div'); fieldRow.className='lk-drop-field-row';
     const fieldLbl=document.createElement('span'); fieldLbl.className='lk-drop-field-lbl'; fieldLbl.textContent='Search by';
     const fieldSel=document.createElement('select') as HTMLSelectElement; fieldSel.className='lk-drop-field-sel';
@@ -1590,11 +1766,14 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
     const updateTrigger=()=>{
       const te=getTargetEnt();
       if(!selected.length){
-        trigLbl.textContent=te?`Select ${te}…`:'Select…';
-        trigLbl.style.opacity='0.45';
+        trigLbl.textContent=te?`Select ${te}...`:'Select...';
+        trigLbl.style.opacity='0.45'; trigLbl.style.color=''; trigLbl.style.fontStyle='';
         trigBadge.style.display='none';
       } else {
-        trigLbl.textContent=selected[0].name;
+        const e0=selected[0];
+        if(e0.unresolved){ trigLbl.textContent='Resolving...'; trigLbl.style.fontStyle='italic'; trigLbl.style.color='#666'; }
+        else if(e0.notFound){ trigLbl.textContent=e0.id; trigLbl.style.fontStyle='normal'; trigLbl.style.color='#e05c5c'; }
+        else { trigLbl.textContent=e0.name; trigLbl.style.fontStyle=''; trigLbl.style.color=''; }
         trigLbl.style.opacity='1';
         if(selected.length>1){ trigBadge.textContent=`+${selected.length-1}`; trigBadge.style.display=''; }
         else { trigBadge.style.display='none'; }
@@ -1616,7 +1795,10 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
           item.appendChild(pop);
         }
         const body=document.createElement('span'); body.style.cssText='flex:1;min-width:0;display:flex;flex-direction:column;gap:1px';
-        const nm=document.createElement('span'); nm.className='lk-sel-item-name'; nm.textContent=e.name; nm.title=e.name;
+        const nm=document.createElement('span'); nm.className='lk-sel-item-name';
+        if(e.unresolved){ nm.textContent='Resolving...'; nm.style.cssText='font-style:italic;color:#666'; nm.title=e.id; }
+        else if(e.notFound){ nm.textContent=e.id; nm.style.cssText='color:#e05c5c;font-family:monospace;font-size:11px'; nm.title='Record not found'; }
+        else { nm.textContent=e.name; nm.title=e.name; }
         body.appendChild(nm);
         if(e.entity){ const et=document.createElement('span'); et.className='lk-srch-item-sub'; et.textContent=DATA.entities.find(x=>x.name===e.entity)?.display||e.entity; body.appendChild(et); }
         const rm=document.createElement('button'); rm.type='button'; rm.className='lk-sel-rm'; rm.textContent='✕'; rm.title='Remove';
@@ -1715,6 +1897,25 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
     });
     fieldSel.addEventListener('change',()=>{ inp.value=''; search(''); setTimeout(()=>inp.focus(),40); });
 
+    // Resolve unresolved GUIDs loaded from a view (no labels available)
+    const resolveUnresolved=async()=>{
+      const unresolved=selected.filter(e=>e.unresolved);
+      if(!unresolved.length||!callbacks.fetchLookupRecords) return;
+      const te=getTargetEnt();
+      if(!te) return;
+      for(const entry of unresolved){
+        try{
+          const cleanId=entry.id.replace(/[{}]/g,'').trim();
+          const recs=await callbacks.fetchLookupRecords(te,cleanId);
+          const found=recs.find(r=>r.id.replace(/[{}]/g,'').toLowerCase()===cleanId.toLowerCase());
+          if(found){ entry.name=found.name; entry.url=found.url; delete entry.unresolved; saveState(); }
+          else { entry.notFound=true; delete entry.unresolved; }
+        } catch { entry.notFound=true; delete entry.unresolved; }
+        updateTrigger(); renderSelDrop();
+      }
+    };
+    if(selected.some(e=>e.unresolved)) setTimeout(resolveUnresolved,0);
+
     return wrap;
   }
 
@@ -1731,7 +1932,6 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
   function renderLinks() {
     const el=$('lk-root'); if(!el) return; el.innerHTML='';
     S.links.forEach((lk:any)=>el.appendChild(buildLkCard(lk,0)));
-    ensureColumnPopupCloseButtons();
     const sm=$('sm-links'); if(sm) sm.textContent=S.countLinks(S.links)+' joined';
   }
 
@@ -1741,7 +1941,9 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
     div.className=`lk-card lk-depth-${Math.min(depth,4)} open`; div.id='lk_'+lk.id;
 
     const hdr=document.createElement('div'); hdr.className='lk-hdr'; hdr.dataset.action='togLkOpen'; hdr.dataset.id=lk.id;
-    hdr.innerHTML=`${depth>0?`<span class="lk-path">L${depth}</span>`:''}<span class="lk-badge">${lk.joinType}</span><span class="lk-name">${display}</span><span class="lk-alias-disp">${lk.alias}</span>`;
+    const kindBadge=lk.rel.kind==='N:1'?'rb-n1':lk.rel.kind==='1:N'?'rb-1n':'rb-nn';
+    const JT_SHORT: Record<string,string>={inner:'INNER',outer:'OUTER',exists:'EXISTS',in:'IN',matchfirstrowusingcrossapply:'CROSS','any':'ANY','not any':'NOT ANY'};
+    hdr.innerHTML=`${depth>0?`<span class="lk-path">L${depth}</span>`:''}<span class="lk-badge">${JT_SHORT[lk.joinType]||lk.joinType}</span><span class="view-badge ${kindBadge}" style="font-size:11px;padding:1px 4px">${lk.rel.kind||''}</span><span class="lk-name">${display}</span><span class="lk-alias-disp">${lk.alias}</span>`;
     const rmBtn=document.createElement('button'); rmBtn.className='ib del'; rmBtn.textContent='✕';
     rmBtn.dataset.action='rmLink'; rmBtn.dataset.id=lk.id;
     rmBtn.addEventListener('click',e=>{e.stopPropagation();App.rmLink(lk.id);});
@@ -1750,16 +1952,45 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
     const body=document.createElement('div'); body.className='lk-body';
 
     const joinRow=document.createElement('div'); joinRow.className='lk-row';
-    joinRow.innerHTML=`<label>Join</label>
-      <div class="jp-grp">
-        <button class="jp${lk.joinType==='inner'?' on':''}" data-action="setLkJ" data-id="${lk.id}" data-jt="inner">Inner</button>
-        <button class="jp${lk.joinType==='outer'?' on':''}" data-action="setLkJ" data-id="${lk.id}" data-jt="outer">Outer</button>
+    const jt=lk.joinType;
+    const NO_COL_TYPES=new Set(['exists','in','not any','all','not all']);
+    const noticeText=NO_COL_TYPES.has(jt)?'Linked table columns are not returned for this join type - use for existence/exclusion checks':
+      jt==='matchfirstrowusingcrossapply'?'Columns returned but without the alias prefix in results':'';
+    const JT_OPTS=[
+      {grp:'Standard joins',opts:[
+        {v:'inner',  l:'inner',  tip:'Default. INNER JOIN - only rows with a match in both tables. May produce duplicate parent rows when multiple matches exist.'},
+        {v:'outer',  l:'outer',  tip:'LEFT OUTER JOIN - all parent rows returned; nulls where no match. Useful for finding records with no related records.'},
+        {v:'any',    l:'any',    tip:'Join-like semi-join - returns parent rows that have at least one match, one row per match. Columns from linked entity are returned.'},
+      ]},
+      {grp:'Subquery - no linked columns returned',opts:[
+        {v:'exists',  l:'exists',   tip:'WHERE EXISTS subquery - parent returned at most once if a match exists. Better performance than INNER when you only need to test existence.'},
+        {v:'in',      l:'in',       tip:'WHERE IN subquery - similar to exists but uses IN clause. No linked columns returned.'},
+        {v:'not any', l:'not any',  tip:'WHERE NOT EXISTS - anti-join. Returns parent rows that have NO match in the linked entity. Useful for "records without related records".'},
+        {v:'all',     l:'all',      tip:'Universal quantifier - returns parents where ALL linked rows satisfy the filter condition. No linked columns returned.'},
+        {v:'not all', l:'not all',  tip:'Inverse universal - returns parents where NOT ALL linked rows satisfy the filter condition. No linked columns returned.'},
+      ]},
+      {grp:'Special',opts:[
+        {v:'matchfirstrowusingcrossapply',l:'matchfirstrowusingcrossapply',tip:'CROSS APPLY TOP 1 - returns one matching linked row per parent with its column values. Note: columns come back without the alias prefix in results.'},
+      ]},
+    ];
+    const optHtml=JT_OPTS.map(g=>`<optgroup label="${g.grp}">${g.opts.map(o=>`<option value="${o.v}" title="${o.tip}"${jt===o.v?' selected':''}>${o.l}</option>`).join('')}</optgroup>`).join('');
+    joinRow.innerHTML=lk.rel.kind==='N:N'
+      ?`<label>Join</label>
+      <div style="display:flex;flex-direction:column;gap:3px;flex:1">
+        <div class="jp-notice">N:N relationship — join type is not applicable (intersect table has no link-type)</div>
+      </div>
+      <label style="margin-left:8px">Alias</label>
+      <input class="alias-inp" value="${lk.alias}" data-action="setLkA" data-id="${lk.id}">`
+      :`<label>Join</label>
+      <div style="display:flex;flex-direction:column;gap:3px;flex:1">
+        <select class="jt-sel" data-action="setLkJ" data-id="${lk.id}">${optHtml}</select>
+        ${noticeText?`<div class="jp-notice">${noticeText}</div>`:''}
       </div>
       <label style="margin-left:8px">Alias</label>
       <input class="alias-inp" value="${lk.alias}" data-action="setLkA" data-id="${lk.id}">`;
     body.appendChild(joinRow);
 
-    if(lk.rel.fromAttr){const info=document.createElement('div');info.style.cssText='font-size:10px;color:#333;margin-bottom:6px;font-family:Consolas,monospace';info.textContent=`${lk.rel.fromAttr} → ${lk.rel.toEntity}.${lk.rel.toAttr}`;body.appendChild(info);}
+    if(lk.rel.fromAttr){const info=document.createElement('div');info.style.cssText='font-size:13px;color:#333;margin-bottom:6px;font-family:Consolas,monospace';info.textContent=`${lk.rel.fromAttr} → ${lk.rel.toEntity}.${lk.rel.toAttr}`;body.appendChild(info);}
 
     const clbl=document.createElement('div'); clbl.className='lk-sec-lbl'; clbl.textContent='Columns'; body.appendChild(clbl);
     const cw=document.createElement('div'); cw.style.position='relative';
@@ -1769,6 +2000,7 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
         <div class="dd-toolbar">
           <button class="dd-tbar-btn" data-action="selAll" data-lkid="${lk.id}">All</button>
           <button class="dd-tbar-btn" data-action="clrCols" data-lkid="${lk.id}">Clear</button>
+          <button class="dd-tbar-btn dd-tbar-close" data-action="closeDD" data-ddid="dd-lkc-${lk.id}">Close ✕</button>
           <span class="dd-tbar-count" id="cnt-lkc-${lk.id}">0</span>
         </div>
         <div class="dd-list" id="list-lkc-${lk.id}" style="max-height:200px"></div>
@@ -1777,6 +2009,9 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
 
     const flbl=document.createElement('div'); flbl.className='lk-sec-lbl'; flbl.textContent='Filters'; body.appendChild(flbl);
     const fel=document.createElement('div'); fel.id='lkf-'+lk.id; body.appendChild(fel);
+    const faw=document.createElement('div'); faw.style.cssText='display:flex;gap:4px;margin-top:4px';
+    faw.innerHTML=`<button class="add-btn" style="flex:1" data-action="addCondRootLk" data-lkid="${lk.id}">＋ Condition</button><button class="add-btn" style="flex:none;width:auto;padding:6px 14px" data-action="addGrpRootLk" data-lkid="${lk.id}">＋ Group</button>`;
+    body.appendChild(faw);
 
     const nlbl=document.createElement('div'); nlbl.className='lk-sec-lbl'; nlbl.style.marginTop='10px'; nlbl.textContent='Nested Related Tables'; body.appendChild(nlbl);
     const nl=document.createElement('div'); nl.className='nested-lk-list'; nl.id='nested-lk-'+lk.id;
@@ -1812,6 +2047,11 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
     const sm=$('sm-sort'); if(sm) sm.textContent=S.sorts.length+' sort'+(S.sorts.length!==1?'s':'');
   }
 
+  function emitXml(xml: string) {
+    const chk = shadow?.getElementById('raw-mode-check') as HTMLInputElement | null;
+    callbacks.onXmlChange(xml && chk?.checked ? '<!--raw-->' + xml : xml);
+  }
+
   function syncXML() {
     const xml=Gen.run()||'';
     const ta=$('xml-editor') as HTMLTextAreaElement;
@@ -1819,8 +2059,8 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
     hlXML();
     syncXmlButtons();
     const vm=$('val-msg');
-    if(!S.entity){if(vm)vm.style.display='none';callbacks.onXmlChange('');return;}
-    callbacks.onXmlChange(xml);
+    if(!S.entity){if(vm)vm.style.display='none';emitXml('');return;}
+    emitXml(xml);
     if(!vm) return;
     const warns:string[]=[];
     if (S.opts.aggregate) {
@@ -1828,10 +2068,12 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
       if (missingAlias) warns.push(`⚠ ${missingAlias} aggregate field${missingAlias>1?'s':''} missing alias`);
       const hasAggFn = S.fields.some((f:any) => f.aggr && f.aggr !== 'groupby');
       const hasGroupBy = S.fields.some((f:any) => f.aggr === 'groupby');
-      if (hasAggFn && !hasGroupBy) warns.push('⚠ No Group By field — query may return unexpected results');
+      const hasNonAggField = S.fields.some((f:any) => !f.aggr);
+      // Global aggregates (all fields are aggregate functions, no plain fields) are valid without group-by
+      if (hasAggFn && !hasGroupBy && hasNonAggField) warns.push('⚠ No Group By field - query may return unexpected results');
       if (S.opts.distinct) warns.push('⚠ Distinct and Aggregate are mutually exclusive');
     } else {
-      if(!S.fields.filter((f:any)=>!f.alias).length) warns.push('⚠ No columns selected — using all-attributes');
+      if(!S.fields.filter((f:any)=>!f.alias).length) warns.push('⚠ No columns selected - using all-attributes');
     }
     const bc=badC(S.rootF); if(bc) warns.push(`✕ ${bc} filter condition${bc>1?'s':''} missing value`);
     vm.style.display='flex';
@@ -1841,7 +2083,7 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
 
   function badC(g:any):number{let c=(g.conds||[]).filter((c:any)=>c.field&&c.op&&!NO_VAL.has(c.op)&&c.val==='').length;(g.kids||[]).forEach((k:any)=>c+=badC(k));return c;}
 
-  function onAggModeChange() {
+function onAggModeChange(resetFields = true) {
     const chipWrap = $('cols-chip-wrap');
     const aggWrap  = $('agg-rows-wrap');
     const distRow  = $('opt-row-distinct');
@@ -1850,27 +2092,41 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
       if (aggWrap)  (aggWrap  as HTMLElement).style.display = '';
       if (distRow)  (distRow  as HTMLElement).style.opacity = '0.4';
       if (distRow)  (distRow  as HTMLElement).style.pointerEvents = 'none';
-      // Convert existing plain fields to groupby rows
-      if (S.fields.length && !S.fields.some((f:any) => f.aggr)) {
-        S.fields = S.fields
-          .filter((f:any) => !f.alias) // keep only primary fields (not link-entity alias fields)
-          .map((f:any) => ({ attr: f.attr, alias: autoAlias('groupby', f.attr), aggr: 'groupby' }));
+      if (resetFields) {
+        // Clear columns and link fields (keep the joins, just remove their selected attributes)
+        S.fields = [];
+        S.links.forEach((lk: any) => { lk.fields = []; (lk.links||[]).forEach((c:any)=>c.fields=[]); });
+        // Default: COUNT(*) using primary id
+        const primaryId = DATA.meta[S.entity!]?.primaryId || '';
+        S.fields = [{ attr: primaryId, alias: 'count_all', aggr: 'count' }];
+        renderLinks();
       }
-      // Discard non-aggregate sorts
-      S.sorts = S.sorts.filter((s:any) => s.isAggAlias);
+      // Clear all sorts - regular field sorts are invalid in aggregate mode
+      S.sorts = [];
       renderAggRows();
       renderSorts();
+      // Expand columns section, scroll to top, and flash highlight
+      const colsHdr = shadow!.getElementById('sec-cols')?.querySelector<HTMLElement>('.section-header');
+      if (colsHdr && !colsHdr.classList.contains('open')) colsHdr.classList.add('open');
+      const designBody = $('design-body');
+      if (designBody) (designBody as HTMLElement).scrollTop = 0;
+      const colsBody = shadow!.getElementById('sec-cols')?.querySelector<HTMLElement>('.section-body');
+      if (colsBody) {
+        colsBody.classList.remove('sec-flash');
+        void colsBody.offsetWidth; // force reflow to restart animation
+        colsBody.classList.add('sec-flash');
+        setTimeout(() => colsBody.classList.remove('sec-flash'), 2500);
+      }
     } else {
       if (chipWrap) (chipWrap as HTMLElement).style.display = '';
       if (aggWrap)  (aggWrap  as HTMLElement).style.display = 'none';
       if (distRow)  (distRow  as HTMLElement).style.opacity = '';
       if (distRow)  (distRow  as HTMLElement).style.pointerEvents = '';
-      // Keep groupby fields as plain columns; discard agg-function rows
-      S.fields = S.fields
-        .filter((f:any) => f.aggr === 'groupby' || !f.aggr)
-        .map((f:any) => ({ attr: f.attr, alias: null }));
-      // Discard alias-based sorts
-      S.sorts = S.sorts.filter((s:any) => !s.isAggAlias);
+      if (resetFields) {
+        // User manually toggled off - clean slate
+        S.fields = [];
+        S.sorts = S.sorts.filter((s: any) => !s.isAggAlias);
+      }
       renderChips(null);
       renderSorts();
     }
@@ -1956,10 +2212,10 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
       const sm=$('sm-table'); if(sm) sm.textContent=ent?.display||name;
       const sub=$('sm-table-sub'); if(sub) sub.textContent=name;
       const vlbl=$('lbl-view'); if(vlbl){vlbl.textContent='Choose a view…';vlbl.classList.add('ph');}
-      const smv=$('sm-view'); if(smv) smv.textContent='—';
+      const smv=$('sm-view'); if(smv) smv.textContent='-';
       const smc=$('sm-cols'); if(smc) smc.textContent='0 selected';
 
-      // Always fetch fresh on explicit entity selection — views change when customizations
+      // Always fetch fresh on explicit entity selection - views change when customizations
       // are deployed, and the page-world has no session cache to return stale data from.
       const lc=$('list-cols'); if(lc) lc.innerHTML='<div class="load-spinner">Loading metadata…</div>';
       try {
@@ -2003,10 +2259,10 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
       const ta=$('tog-agg'); S.opts.aggregate?ta?.classList.add('on'):ta?.classList.remove('on');
       if (S.opts.aggregate) {
         S.fields = r.aggFields || [];
-        onAggModeChange();
+        onAggModeChange(false); // fields already set from parsed XML - don't reset to default
       } else {
         S.fields=r.attrs.map((an:string)=>({attr:an,alias:null}));
-        onAggModeChange(); // ensures chip-wrap shown, agg-wrap hidden
+        onAggModeChange(false); // ensures chip-wrap shown, agg-wrap hidden
         renderChips(null);
       }
       renderLinks(); renderFilters(); renderSorts(); syncXML();
@@ -2097,33 +2353,52 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
 
     // ── Aggregate App methods ────────────────────────────────────────
     addAggRow() {
-      S.fields.push({ attr: '', alias: '', aggr: 'groupby' });
+      S.fields.push({ attr: '', alias: '', aggr: 'count' });
       renderAggRows(); this.sync();
     },
     rmAggRow(idx: number) {
+      const oldAlias = S.fields[idx]?.alias;
       S.fields.splice(idx, 1);
-      renderAggRows(); this.sync();
+      if (oldAlias) S.sorts = S.sorts.filter((s: any) => !(s.isAggAlias && s.attr === oldAlias));
+      renderAggRows(); renderSorts(); this.sync();
     },
     setAggField(idx: number, attr: string) {
       const f = S.fields[idx]; if (!f) return;
+      const oldAlias = f.alias;
+      const oldAttr = f.attr;
       f.attr = attr;
-      // Auto-fill alias if blank or still auto-generated
-      const expected = f.alias ? autoAlias(f.aggr || 'groupby', f.attr) : '';
-      if (!f.alias || f.alias === expected || f.alias === autoAlias(f.aggr || 'groupby', '')) {
-        f.alias = attr ? autoAlias(f.aggr || 'groupby', attr) : '';
+      // If current function is no longer valid for the new field type, fall back to count
+      const attrs = S.entity ? (DATA.meta[S.entity]?.attrs || []) : [];
+      const attrMeta = attrs.find((a: any) => a.n === attr);
+      const validFns = aggrFnsFor(attrMeta?.t || '', !!attr);
+      if (!validFns.includes(f.aggr)) f.aggr = 'count';
+      // Update alias if it was auto-generated from the old attr
+      const wasAuto = !oldAlias || oldAlias === autoAlias(f.aggr || 'count', oldAttr);
+      if (wasAuto) {
+        const base = attr ? autoAlias(f.aggr || 'count', attr) : '';
+        f.alias = base ? uniqueAlias(base, idx) : '';
       }
-      renderAggRows(); this.sync();
+      if (oldAlias && f.alias !== oldAlias)
+        S.sorts.forEach((s: any) => { if (s.isAggAlias && s.attr === oldAlias) s.attr = f.alias; });
+      renderAggRows(); renderSorts(); this.sync();
     },
     setAggFn(idx: number, aggr: string) {
       const f = S.fields[idx]; if (!f) return;
-      const wasAuto = f.attr ? f.alias === autoAlias(f.aggr || 'groupby', f.attr) : false;
+      const oldAlias = f.alias;
       f.aggr = aggr;
-      if (wasAuto || !f.alias) f.alias = f.attr ? autoAlias(aggr, f.attr) : '';
-      renderAggRows(); this.sync();
+      // Always regenerate alias on function change, ensure unique
+      const base = f.attr ? autoAlias(aggr, f.attr) : '';
+      f.alias = base ? uniqueAlias(base, idx) : '';
+      if (oldAlias && f.alias !== oldAlias)
+        S.sorts.forEach((s: any) => { if (s.isAggAlias && s.attr === oldAlias) s.attr = f.alias; });
+      renderAggRows(); renderSorts(); this.sync();
     },
     setAggAlias(idx: number, alias: string) {
       const f = S.fields[idx]; if (!f) return;
+      const oldAlias = f.alias;
       f.alias = alias;
+      if (oldAlias && alias !== oldAlias)
+        S.sorts.forEach((s: any) => { if (s.isAggAlias && s.attr === oldAlias) s.attr = alias; });
       this.sync(); // no re-render to avoid losing focus
     },
     addAggSort(alias: string) {
@@ -2136,7 +2411,7 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
     setSortDir(i:number,desc:boolean){S.sorts[i].desc=desc;renderSorts();this.sync();},
     rmSort(i:number){S.sorts.splice(i,1);renderSorts();this.sync();},
 
-    togOpt(key:string,el:HTMLElement){el.classList.toggle('on');(S.opts as any)[key]=el.classList.contains('on');this.sync();if(key==='aggregate')onAggModeChange();},
+    togOpt(key:string,el:HTMLElement){el.classList.toggle('on');(S.opts as any)[key]=el.classList.contains('on');if(key==='aggregate')onAggModeChange();this.sync();},
 
     sync(){
       const oc=$('opt-count') as HTMLInputElement; S.opts.count=oc?.value||'';
@@ -2148,9 +2423,21 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
 
     loadFromXML(){
       const xml=($('xml-editor') as HTMLTextAreaElement)?.value.trim(); if(!xml) return;
-      const r:any=Parser.parse(xml); if(r.err) return;
-      if(S.entity!==r.eName||!DATA.meta[r.eName]) this.selEnt(r.eName).then(()=>this._apply(r));
-      else{this._apply(r);switchTabInner('design');}
+      const vm=$('val-msg');
+      const r:any=Parser.parse(xml);
+      if(r.err){
+        if(vm){vm.className='warn';vm.style.display='flex';vm.textContent='✕ Invalid FetchXML - '+r.err;}
+        return;
+      }
+      if(S.entity!==r.eName||!DATA.meta[r.eName]){
+        if(vm){vm.className='ok';vm.style.display='flex';vm.textContent='⏳ Loading designer…';}
+        switchTabInner('design');
+        this.selEnt(r.eName).then(()=>{this._apply(r);if(vm)vm.style.display='none';});
+      } else {
+        this._apply(r);
+        switchTabInner('design');
+        if(vm) vm.style.display='none';
+      }
     },
 
     reset(){
@@ -2159,7 +2446,7 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
       const vlbl=$('lbl-view'); if(vlbl){vlbl.textContent='Choose a view…';vlbl.classList.add('ph');}
       const sub=$('sm-table-sub'); if(sub) sub.textContent='';
       const vt=$('trig-view') as HTMLButtonElement; if(vt){vt.setAttribute('disabled','');vt.style.pointerEvents='none';vt.style.opacity='.35';}
-      ['sm-table','sm-view','sm-links','sm-filt','sm-sort'].forEach(id=>{const el=$(id);if(el)el.textContent='—';});
+      ['sm-table','sm-view','sm-links','sm-filt','sm-sort'].forEach(id=>{const el=$(id);if(el)el.textContent='-';});
       const smc=$('sm-cols'); if(smc) smc.textContent='0 selected';
       const cp=$('chips-primary'); if(cp) cp.innerHTML='<span class="chip-ph">Click to select columns…</span>';
       const lr=$('lk-root'); if(lr) lr.innerHTML='';
@@ -2173,7 +2460,7 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
       const vm=$('val-msg'); if(vm) vm.style.display='none';
       ['sec-cols','sec-links','sec-filt','sec-sort','sec-opts'].forEach(id=>{const h=shadow!.getElementById(id)?.querySelector('.section-header');if(h){h.classList.add('locked');h.classList.remove('open');}});
       shadow!.getElementById('sec-table')?.querySelector('.section-header')?.classList.add('open');
-      closeAll(); callbacks.onXmlChange('');
+      closeAll(); emitXml('');
     },
   };
 
@@ -2203,13 +2490,15 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
       case 'togCol':        App.togCol(d.attr!, lkId); break;
       case 'addCondRoot':   App.addCond(S.rootF.id, null); break;
       case 'addGrpRoot':    App.addGrp(S.rootF.id, null); break;
+      case 'addCondRootLk': { const rg=App.fgRoot(lkId); if(rg) App.addCond(rg.id, lkId); break; }
+      case 'addGrpRootLk':  { const rg=App.fgRoot(lkId); if(rg) App.addGrp(rg.id, lkId); break; }
       case 'addCond':       App.addCond(d.gid!, lkId); break;
       case 'addGrp':        App.addGrp(d.gid!, lkId); break;
       case 'rmGrp':         App.rmGrp(d.gid!, lkId); break;
       case 'setL':          App.setL(d.gid!, d.logic!, lkId); break;
       case 'rmCond':        App.rmCond(d.gid!, d.cid!, lkId); break;
       case 'addLink':       App.addLink(d.relname!, d.parentEnt!, d.parentLkid||null); break;
-      case 'setLkJ':        App.setLkJ(d.id!, d.jt!); break;
+
       case 'addSort':       App.addSort(d.attr!, d.alias||null); break;
       case 'setSortDir':    App.setSortDir(Number(d.idx), d.desc==='true'); break;
       case 'rmSort':        App.rmSort(Number(d.idx)); break;
@@ -2223,7 +2512,9 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
   });
 
   (shadow as EventTarget).addEventListener('change', (e: Event) => {
-    const t = e.target as HTMLElement; const d = (t as any).dataset; if (!d) return;
+    const t = e.target as HTMLElement;
+    if ((t as HTMLElement).id === 'raw-mode-check') { syncXML(); return; }
+    const d = (t as any).dataset; if (!d) return;
     const val = (t as HTMLInputElement|HTMLSelectElement).value;
     const lkId = d.lkid||null;
     switch(d.action) {
@@ -2233,6 +2524,7 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
       case 'setLkA': App.setLkA(d.id!, val); break;
       case 'setAggField': App.setAggField(Number(d.idx), val); break;
       case 'setAggFn':    App.setAggFn(Number(d.idx), val); break;
+      case 'setLkJ':      App.setLkJ(d.id!, val); break;
     }
   });
 
@@ -2248,7 +2540,7 @@ export function render(container: HTMLElement, callbacks: BuilderCallbacks): voi
       case 'rl_sf':   rlSf(val); break;
       case 'rl_rel':  rlRel(lkId, val); break;
       case 'optInput': App.sync(); break;
-      case 'xmlEdit': hlXML(); syncXmlButtons(); callbacks.onXmlChange(val); break;
+      case 'xmlEdit': hlXML(); syncXmlButtons(); emitXml(val); break;
     }
     // inline data-action="setCV" on input elements fires via input event
     if (!ia && d.action==='setCV') App.setCV(d.gid!, d.cid!, val, lkId);

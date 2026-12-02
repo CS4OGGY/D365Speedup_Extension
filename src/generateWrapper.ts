@@ -118,6 +118,11 @@ export async function run(values: RunValues): Promise<string> {
     // =========================
     // 3) FILTER
     // =========================
+    const SYSTEM_FIELD_BLOCKLIST = new Set([
+        "stageid", "processid",
+        "entityimage", "entityimageid", "entityimage_timestamp", "entityimage_url",
+    ]);
+
     attributes = attributes.filter((a: AttributeMeta) => {
         const ln = (a.LogicalName || "").toLowerCase();
 
@@ -126,6 +131,7 @@ export async function run(values: RunValues): Promise<string> {
 
         if (ln.startsWith("_")) return false;
         if (ln.endsWith("_base")) return false;
+        if (SYSTEM_FIELD_BLOCKLIST.has(ln)) return false;
 
         if (a.IsPrimaryName === true) return true;
         if (ln.endsWith("yominame")) return false;
@@ -190,7 +196,8 @@ export async function run(values: RunValues): Promise<string> {
 
         const isRealPrimary = a.IsPrimaryId === true || logicalLower === `${logicalName.toLowerCase()}id`;
         if (isRealPrimary && grouped.primary.length === 0) {
-            grouped.primary.push({ displayLabel: `${displayName}Id`, logical, type: "Uniqueidentifier" });
+            const primaryLabel = a.SchemaName ? cleanName(a.SchemaName) : `${displayName}Id`;
+            grouped.primary.push({ displayLabel: primaryLabel, logical, type: "Uniqueidentifier" });
             continue;
         }
 
@@ -219,6 +226,7 @@ export async function run(values: RunValues): Promise<string> {
             case "Decimal":
             case "Double":
             case "Integer":
+            case "BigInt":
                 grouped.numbers.push({ displayLabel: labelClean, logical, type });
                 break;
 
@@ -251,7 +259,7 @@ export async function run(values: RunValues): Promise<string> {
     grouped.options.sort(byLabel);
     grouped.multiOptions.sort(byLabel);
     grouped.others.sort(byLabel);
-    // primary and primaryName are singular — no need to sort
+    // primary and primaryName are singular - no need to sort
 
     // =========================
     // 6) FIELDS SECTION BUILDER
@@ -332,10 +340,20 @@ ${lines.join("\n")}
                 break;
 
             case "Money":
+                cType = "Money";
+                break;
+
             case "Decimal":
             case "Double":
-            case "Integer":
                 cType = "decimal?";
+                break;
+
+            case "Integer":
+                cType = "int?";
+                break;
+
+            case "BigInt":
+                cType = "long?";
                 break;
 
             case "DateTime":
@@ -376,7 +394,8 @@ ${lines.join("\n")}
     // =========================
     // 9) BUILD OUTPUT
     // =========================
-    const usings = `using Microsoft.Xrm.Sdk;
+    const usings = `using System;
+using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Query;`;
 
     const crmBase = `

@@ -129,21 +129,55 @@ export async function run({ email, logicalName }: RunValues = {}): Promise<any> 
       if (match?.PrivilegeId) privIdsByRight.set(r.name, toGuid(match.PrivilegeId).toLowerCase());
     }
 
-    // -------------------- 3) Get user roles --------------------
-    const userRolesRes = await tryGet([
-      `systemuserrolescollection?$select=roleid&$filter=systemuserid eq ${userId}`,
-      `systemuserroles?$select=roleid&$filter=systemuserid eq ${userId}`
-    ]);
+    // -------------------- 3) Get user roles (via navigation property - more reliable than filtering intersect entity) --------------------
+    const userRolesRes = await get(`systemusers(${userId})/systemuserroles_association?$select=roleid,name`);
 
     const roleIds: string[] = (userRolesRes.value || []).map((r: any) => toGuid(r.roleid));
     if (!roleIds.length) {
       return `<div class="error-box">⚠️ User has no roles (or you don't have permission to read user roles).</div>`;
     }
 
-    // -------------------- 4) Role names (chunked) --------------------
-    const roleFilters = roleIds.map((id: string) => `roleid eq ${id}`);
-    const roles = await getInChunks("roles", "roleid,name", roleFilters, 12);
-    const roleNameById = new Map<string, string>((roles || []).map((r: any) => [toGuid(r.roleid), r.name]));
+    // -------------------- 4) Role names (from navigation result - already included) --------------------
+    const roleNameById = new Map<string, string>(
+      (userRolesRes.value || []).map((r: any) => [toGuid(r.roleid), r.name as string])
+    );
+
+    // -------------------- 4b) System Administrator short-circuit --------------------
+    // D365 stores SA privileges specially - they never appear in roleprivilegescollection,
+    // so depth lookup returns 0 for everything. Detect the role by name and return full access.
+    const isSysAdmin = [...roleNameById.values()].some(
+      (n) => n.toLowerCase() === "system administrator"
+    );
+    if (isSysAdmin) {
+      const rows = RIGHTS.map((r) => ({
+        Privilege: r.name,
+        Access: "Yes",
+        Level: "Organization (Global)",
+        "Roles Granting": "System Administrator"
+      }));
+      const infoRows = [
+        { Key: "User", Value: `${user.fullname || ""}`.trim() || "(no name)" },
+        { Key: "Email", Value: user.internalemailaddress || userEmail },
+        { Key: "UserId", Value: userId },
+        { Key: "Table", Value: table }
+      ];
+      return {
+        __type: "interactiveTables",
+        tables: [
+          {
+            datasetName: "ℹ️ Context",
+            gridOptions: { allowHtml: true, showFooter: false, enableSearch: false, enableFilters: false, enableSorting: false, enableResizing: true, collapsed: false, columnOrder: ["Key", "Value"] },
+            rows: infoRows
+          },
+          {
+            datasetName: `🔐 Privileges for ${table}`,
+            gridOptions: { allowHtml: true, showFooter: false, showRenderTime: false, enableSearch: true, enableFilters: true, enableSorting: true, enableResizing: true, collapsed: false, columnOrder: ["Privilege", "Access", "Level", "Roles Granting"] },
+            rows
+          }
+        ],
+        meta: { email: userEmail, table, userId, roles: roleIds.length }
+      };
+    }
 
     // -------------------- 5) Role privileges (chunked + fallback entity set) --------------------
     let rolePrivs: any[];

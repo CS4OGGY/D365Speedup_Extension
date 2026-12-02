@@ -1,6 +1,6 @@
 {
   "name": "d365-speedup",
-  "version": "1.0.0",
+  "version": "1.2.4",
   "description": "D365 SpeedUp - Chrome Extension for Dynamics 365 productivity",
   "private": true,
   "scripts": {
