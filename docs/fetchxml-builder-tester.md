@@ -1,7 +1,5 @@
 # FetchXML Builder & Data Editor
 
-<img src="screenshots/fetchxml-builder/fetchxml-builder.png" alt="FetchXML Builder / Tester - build, edit, run, and inspect FetchXML queries inside D365" />
-
 <img src="screenshots/fetchxml-builder/fetchxml-builder.png" alt="FetchXML Builder &amp; Data Editor - build queries and work with their results inside Dynamics 365" />
 
 ---

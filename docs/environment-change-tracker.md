@@ -1,6 +1,6 @@
 # Environment Change Tracker
 
-<!-- Screenshot placeholder: add an updated tool screenshot here. -->
+![Environment Change Tracker Input with date range, scope and change type filters](screenshots/environment-change-tracker/scan-options.png)
 
 Open **Metadata & Dev → Environment Change Tracker** from a Dynamics 365 model-driven app. The tracker uses the environment and signed-in account from that tab. It runs with your existing Dataverse permissions and uses read-only requests.
 

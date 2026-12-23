@@ -1,6 +1,6 @@
 # Ribbon Editor
 
-<!-- Screenshot placeholder: add an updated tool screenshot here. -->
+![Ribbon Editor with the Form command bar, toolbox and button properties](screenshots/ribbon-editor/preview.png)
 
 Open **Metadata & Dev → Ribbon Editor** in SpeedUp from a Dynamics 365 model-driven app. The editor shows classic table commands in three locations: **Main grid**, **Form**, and **Subgrid**.
 

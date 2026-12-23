@@ -1,6 +1,6 @@
 # Plug-in Registration
 
-<!-- Screenshot placeholder: add an updated tool screenshot here. -->
+![Plug-in Registration showing a selected step, its configuration and solution membership](screenshots/plugin-registration/step-details.png)
 
 Open **Metadata & Dev → Plug-in Registration** while viewing a Dynamics 365 model-driven app. SpeedUp opens the registrations in that tab’s Dataverse environment. Use the category tabs, search, and management filter to find a registration. Expand assemblies, types, and endpoints in the left-hand tree, then select a row to see its properties and actions. In a narrow sidebar, use the back button above the properties to return to the tree.
 

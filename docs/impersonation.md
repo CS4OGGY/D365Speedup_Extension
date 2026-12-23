@@ -1,6 +1,8 @@
 # Impersonate User
 
-<!-- Screenshot placeholder: add an updated tool screenshot here. -->
+![Impersonate User showing user search and the Start impersonation button](screenshots/impersonation/user-picker.png)
+
+*Example shown with sample data.*
 
 Find **Impersonate User** under **Security & Access**. It applies the selected user's Dataverse identity to Web API requests from the current Dynamics 365 tab, including requests from native grids, forms, and SpeedUp tools.
 

@@ -1,6 +1,8 @@
 # Generate Relationship Diagram
 
-<img src="screenshots/generate-relationship-diagram/generate-relationship-diagram.png" alt="Generate Relationship Diagram - Mermaid ER diagram of table relationships in a solution" />
+![Interactive relationship diagram focused on Account](screenshots/generate-relationship-diagram/interactive-diagram.png)
+
+*Example shown with sample data.*
 
 ---
 

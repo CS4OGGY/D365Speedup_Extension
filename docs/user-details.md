@@ -1,6 +1,6 @@
 # User Details (Roles, Teams etc)
 
-<img src="screenshots/user-details/user-details.png" alt="User Details - roles, teams, field security profiles, and settings for a user" />
+![User Details showing direct roles, teams and field security profiles](screenshots/user-details/security-and-access.png)
 
 ---
 

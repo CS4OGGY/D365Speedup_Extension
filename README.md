@@ -18,7 +18,7 @@ These guides cover the **1.18.92** browser-store build. Check **Info** in SpeedU
 [![Chrome Web Store](https://img.shields.io/badge/Chrome_Web_Store-Install-4285F4?logo=google-chrome&logoColor=white)](https://chromewebstore.google.com/detail/d365-speedup/nkkdjpodpjiapfjadekpdoamfjoobkfk?authuser=0&hl=en-GB)
 [![Microsoft Edge Add-ons](https://img.shields.io/badge/Edge_Add--ons-Install-0078D4?logo=microsoft-edge&logoColor=white)](https://microsoftedge.microsoft.com/addons/detail/d365-speedup/beldanjimbjnmpkegipagbamghpgjgik)
 
-![D365 SpeedUp](docs/screenshots/main-page.png)
+![SpeedUp Favorites showing the pinned tool cards and What?s New](docs/screenshots/favorites-1.18.92.png)
 
 ---
 

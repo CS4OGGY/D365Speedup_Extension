@@ -1,6 +1,8 @@
 # Dataverse API/Action Tester
 
-<!-- Screenshot placeholder: add an updated tool screenshot here. -->
+![Dataverse API Action Tester showing the response to WhoAmI](screenshots/dataverse-api-action-tester/function-response.png)
+
+*Example shown with sample data.*
 
 Open **Metadata & Dev ? Dataverse API/Action Tester** from your Dynamics 365 app. Search the catalog for a system operation, custom API, or process action, then select it to see the available inputs.
 
