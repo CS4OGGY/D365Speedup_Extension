@@ -6,6 +6,14 @@
 
 User Details shows a complete picture of a specific user in Dynamics 365 - their key fields, security roles, team memberships, roles inherited via teams, field security profiles, and user settings. All in one place without navigating across multiple areas.
 
+Use the editing actions primarily in development and test environments. Before applying a change, review the user, environment, and selected items in the dialog. Changes take effect in Dataverse and can affect what the user can access. For production changes, follow your organisation’s change process.
+
+Click **Edit settings** to update the selected user’s time zone, date format, time format, or currency symbol. Review the values and click **Save changes** to apply them.
+
+Click **Add roles**, **Add teams**, or **Add profiles** to open a picker. Check as many items as you need, then click the Add button in the picker. To remove assignments, check their rows in the grid, click **Remove selected**, and confirm the list. The grid refreshes after each batch and opens the section you changed. Dataverse checks permissions for every assignment and the dialog lists any failures. The **Roles via teams** section reflects the user’s memberships. Dataverse-managed and Microsoft Entra-managed teams follow their own membership rules. [Dataverse security roles](https://learn.microsoft.com/en-us/power-platform/admin/assign-security-roles) · [Dataverse team management](https://learn.microsoft.com/en-us/power-platform/admin/manage-teams)
+
+**Add roles** shows the selected user’s business unit and lists available roles from that unit. Scroll down in any Add picker to load more roles, teams, or profiles. Selections carry over across pages and searches. [Dataverse security roles](https://learn.microsoft.com/en-us/power-platform/admin/assign-security-roles) · [Dataverse Web API paging](https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/query/page-results)
+
 The username field is pre-filled from the currently logged in user. Clear it to search for a different user.
 
 ---
